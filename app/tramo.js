@@ -1,0 +1,286 @@
+/* ============================================================
+   TRAMO 3.0 · módulos nuevos (se carga antes que app.js)
+   - Notas como páginas Markdown (sueltas y dentro de cada cuadro)
+   - Enlaces [[Título]] y retroenlaces
+   - Buscador global (Ctrl+K)
+   - Mapa de nodos y cronograma dentro del Árbol
+   - Tareas repetidas
+   Datos nuevos en raiz.json:
+     paginas:   [{ id, titulo, texto, espacio, creado, tocado }]
+     nodo.pagina: texto Markdown del cuadro
+     repetidas: [{ id, titulo, espacio, tipo, dias, diaMes, franja, hasta }]
+   ============================================================ */
+const q = (s) => document.querySelector(s);
+let arbolModo = "tablero", notaSel = null, notaModo = "ver", notaFiltro = "", fichaPagEdit = null;
+let mapaPasos = false, mapaNotas = true;
+
+/* ---------- Markdown mínimo ---------- */
+function norm(t){ return String(t||"").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,""); }
+function mdInline(s){
+  s = esc(s);
+  s = s.replace(/`([^`]+)`/g, (m,a) => "<code>" + a + "</code>");
+  s = s.replace(/\[\[([^\]\n]{1,120})\]\]/g, (m,a) => { const t = a.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"'); const r = resolverEnlace(t); return `<a class="wl ${r ? '' : 'roto'}" data-wl="${esc(t)}" title="${r ? 'Abrir' : 'No existe todavía: clic para crear la nota'}">${a}</a>`; });
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m,a,b) => `<a href="${b}" target="_blank" rel="noopener">${a}</a>`);
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
+  return s;
+}
+function mdHtml(txt){
+  const L = String(txt||"").replace(/\r/g,"").split("\n"); let h = "", lista = null, codigo = false, par = [];
+  const cierraPar = () => { if(par.length){ h += "<p>" + par.map(mdInline).join("<br>") + "</p>"; par = []; } };
+  const cierraLista = () => { if(lista){ h += "</" + lista + ">"; lista = null; } };
+  for(const l of L){
+    if(l.trim().startsWith("```")){ cierraPar(); cierraLista(); h += codigo ? "</pre>" : "<pre>"; codigo = !codigo; continue; }
+    if(codigo){ h += esc(l) + "\n"; continue; }
+    let m;
+    if((m = l.match(/^(#{1,3})\s+(.*)$/))){ cierraPar(); cierraLista(); const n = m[1].length + 2; h += `<h${n}>${mdInline(m[2])}</h${n}>`; }
+    else if((m = l.match(/^\s*[-*]\s+\[( |x|X)\]\s+(.*)$/))){ cierraPar(); if(lista !== "ul"){ cierraLista(); h += "<ul>"; lista = "ul"; } h += `<li class="chk ${m[1] === " " ? "" : "ok"}"><span>${m[1] === " " ? "☐" : "☑"}</span> ${mdInline(m[2])}</li>`; }
+    else if((m = l.match(/^\s*[-*]\s+(.*)$/))){ cierraPar(); if(lista !== "ul"){ cierraLista(); h += "<ul>"; lista = "ul"; } h += "<li>" + mdInline(m[1]) + "</li>"; }
+    else if((m = l.match(/^\s*\d+[.)]\s+(.*)$/))){ cierraPar(); if(lista !== "ol"){ cierraLista(); h += "<ol>"; lista = "ol"; } h += "<li>" + mdInline(m[1]) + "</li>"; }
+    else if((m = l.match(/^>\s?(.*)$/))){ cierraPar(); cierraLista(); h += "<blockquote>" + mdInline(m[1]) + "</blockquote>"; }
+    else if(/^\s*(---|\*\*\*)\s*$/.test(l)){ cierraPar(); cierraLista(); h += "<hr>"; }
+    else if(!l.trim()){ cierraPar(); cierraLista(); }
+    else { cierraLista(); par.push(l); }
+  }
+  if(codigo) h += "</pre>"; cierraPar(); cierraLista();
+  return h;
+}
+
+/* ---------- páginas y enlaces ---------- */
+const pagina = (id) => (datos.paginas||[]).find(p => p.id === id);
+function nuevaPagina(titulo, texto, esp){ const p = { id: uid("n"), titulo: titulo || "Sin título", texto: texto || "", espacio: esp || null, creado: hoy(), tocado: ahora() }; datos.paginas.push(p); return p; }
+function resolverEnlace(t){
+  const k = norm(t); if(!k) return null;
+  const p = (datos.paginas||[]).find(x => norm(x.titulo) === k); if(p) return { tipo:"nota", id:p.id, clave:"nota:" + p.id };
+  const n = datos.nodos.find(x => x.tipo !== "contexto" && norm(x.titulo) === k && vivo(x)); if(n) return { tipo:"nodo", id:n.id, clave:n.id };
+  const e = (datos.espacios||[]).find(x => norm(x.nombre) === k); if(e) return { tipo:"nodo", id:e.id, clave:e.id };
+  return null;
+}
+function enlacesDe(txt){ const out = []; String(txt||"").replace(/\[\[([^\]\n]{1,120})\]\]/g, (m,a) => { out.push(a.trim()); return m; }); return out; }
+function textoDeNodo(n){ return [n.pagina || "", ...(n.notas||[]).map(x => x.texto)].join("\n"); }
+function origenes(){
+  const out = [];
+  for(const n of datos.nodos){ if(!vivo(n)) continue; const t = textoDeNodo(n); if(t.includes("[[")) out.push({ clave:n.id, tipo:"nodo", id:n.id, titulo:n.titulo, texto:t }); }
+  for(const p of (datos.paginas||[])) if((p.texto||"").includes("[[")) out.push({ clave:"nota:" + p.id, tipo:"nota", id:p.id, titulo:p.titulo, texto:p.texto });
+  return out;
+}
+function retroenlaces(clave){ return origenes().filter(o => o.clave !== clave && enlacesDe(o.texto).some(t => { const r = resolverEnlace(t); return r && r.clave === clave; })); }
+function retroHtml(clave){ const r = retroenlaces(clave); return r.length ? `<div class="retro"><div class="etq">Enlazado desde</div>${r.map(o => `<a class="wl" data-abre="${esc(o.clave)}">${esc(o.titulo)}</a>`).join("")}</div>` : ""; }
+function abrirClave(clave){ if(String(clave).startsWith("nota:")){ cerrarPanel(); abrirNota(clave.slice(5)); } else { const n = nodo(clave); if(!n) return; if(n.tipo === "objetivo"){ cerrarPanel(); espacioSel = n.id; ir("arbol"); } else abrir(clave); } }
+function abrirEnlace(t){
+  const r = resolverEnlace(t);
+  if(r){ abrirClave(r.clave); return; }
+  if(!confirm("«" + t + "» no existe todavía. ¿Crear una nota con ese título?")) return;
+  const p = nuevaPagina(t, "", null); guardar(); cerrarPanel(); abrirNota(p.id, "editar");
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a.wl"); if(!a) return; e.preventDefault(); e.stopPropagation();
+  if(a.dataset.abre) abrirClave(a.dataset.abre); else abrirEnlace(a.dataset.wl);
+});
+
+/* ---------- página dentro de la ficha de un cuadro ---------- */
+function paginaFichaHtml(n){
+  const edit = fichaPagEdit === n.id;
+  let h = `<div><div class="cabPasos"><h4>Página</h4><span>${edit ? '<a class="lnk" data-pag="ver">Ver</a>' : (n.pagina ? '<a class="lnk" data-pag="editar">Editar</a>' : '')}</span></div>`;
+  if(edit) h += `<textarea class="pagEdit" id="pagTxt" placeholder="Escribe en Markdown: # título, - lista, **negrita**, [[Otro cuadro o nota]]…">${esc(n.pagina||"")}</textarea><div class="aviso">Se guarda sola. Enlaza con [[Título]] a cualquier cuadro, raíz o nota.</div>`;
+  else if(n.pagina) h += `<div class="md" style="margin-top:8px">${mdHtml(n.pagina)}</div>`;
+  else h += `<button class="btn sec" data-pag="editar" style="margin-top:8px">+ Escribir página</button>`;
+  return h + retroHtml(n.id) + `</div>`;
+}
+function instalarPaginaFicha(n, c){
+  c.querySelectorAll("[data-pag]").forEach(b => b.onclick = () => { fichaPagEdit = b.dataset.pag === "editar" ? n.id : null; renderPanel(); if(fichaPagEdit){ const t = q("#pagTxt"); if(t) t.focus(); } });
+  const t = c.querySelector("#pagTxt"); if(t) t.oninput = () => { if(t.value.trim()) n.pagina = t.value; else delete n.pagina; n.tocado = hoy(); guardar(); };
+}
+
+/* ---------- vista Notas ---------- */
+function abrirNota(id, modo){ notaSel = id; notaModo = modo || "ver"; ir("notas"); }
+function renderNotas(){
+  const el = q("#notas"); const f = norm(notaFiltro);
+  const ps = (datos.paginas||[]).slice().sort((a,b) => (b.tocado||"").localeCompare(a.tocado||"")).filter(p => !f || norm(p.titulo + " " + p.texto).includes(f));
+  const deNodos = datos.nodos.filter(n => n.pagina && vivo(n) && (!f || norm(n.titulo + " " + n.pagina).includes(f)));
+  if(notaSel && !pagina(notaSel)) notaSel = null;
+  if(!notaSel && ps.length && window.innerWidth > 720) notaSel = ps[0].id;
+  const p = notaSel ? pagina(notaSel) : null;
+  let izq = `<div class="acciones"><input id="notaBuscar" placeholder="Filtrar notas…" value="${esc(notaFiltro)}" style="flex:1" /><button class="btn act" id="bNuevaNota">+ Nota</button></div><div class="lista" style="margin-top:10px">`;
+  izq += ps.map(x => `<div class="notaIt ${x.id === notaSel ? 'on' : ''}" data-nota="${x.id}"><b>${esc(x.titulo)}</b><small>${esc((x.texto||"").replace(/[#*\[\]`>-]/g,"").slice(0,70))}</small></div>`).join("") || `<div class="aviso">${f ? "Nada con ese texto." : "Aún no hay notas. Crea la primera: apuntes de un curso, el acta de una reunión, una idea larga."}</div>`;
+  if(deNodos.length) izq += `<div class="etq" style="margin:14px 0 4px">Páginas de cuadros</div>` + deNodos.map(n => `<div class="notaIt" data-abrenodo="${n.id}"><b>${esc(n.titulo)}</b><small>${esc(ruta(n.padre).join(" › "))}</small></div>`).join("");
+  izq += `</div>`;
+  let der;
+  if(!p) der = `<div class="aviso" style="padding:40px 0;text-align:center">Elige una nota o crea una nueva.<br>Dentro de cualquier texto, [[Título]] enlaza con otra nota o con un cuadro del árbol.</div>`;
+  else {
+    der = `<div class="acciones"><button class="btn sec soloMovil" id="bNotaVolver">←</button><input id="notaTit" value="${esc(p.titulo)}" style="flex:1;font-size:18px;font-weight:600" /><span class="seg"><button data-nm="ver" class="${notaModo==='ver'?'on':''}">Ver</button><button data-nm="editar" class="${notaModo==='editar'?'on':''}">Editar</button></span><button class="btn rojo" id="bNotaDel" title="Eliminar nota">✕</button></div>`;
+    der += notaModo === "editar"
+      ? `<textarea class="pagEdit grande" id="notaTxt" placeholder="Escribe en Markdown: # título, - lista, - [ ] casilla, **negrita**, [[Enlace a un cuadro o a otra nota]]…">${esc(p.texto||"")}</textarea><div class="aviso">Se guarda sola.</div>`
+      : `<div class="md hoja">${p.texto ? mdHtml(p.texto) : '<span class="aviso">Nota vacía. Pulsa Editar para escribir.</span>'}</div>`;
+    der += retroHtml("nota:" + p.id);
+  }
+  el.innerHTML = `<div class="notasGrid ${p ? 'conNota' : ''}"><div class="notasIzq">${izq}</div><div class="notasDer tarjeta">${der}</div></div>`;
+  const nb = q("#notaBuscar"); nb.oninput = () => { notaFiltro = nb.value; const pos = nb.selectionStart; renderNotas(); const n2 = q("#notaBuscar"); n2.focus(); n2.setSelectionRange(pos, pos); };
+  q("#bNuevaNota").onclick = () => { const t = prompt("Título de la nota"); if(!t || !t.trim()) return; const n = nuevaPagina(t.trim(), "", null); guardar(); notaSel = n.id; notaModo = "editar"; renderNotas(); const x = q("#notaTxt"); if(x) x.focus(); };
+  el.querySelectorAll("[data-nota]").forEach(x => x.onclick = () => { notaSel = x.dataset.nota; notaModo = "ver"; renderNotas(); });
+  el.querySelectorAll("[data-abrenodo]").forEach(x => x.onclick = () => abrir(x.dataset.abrenodo));
+  if(p){
+    q("#notaTit").onchange = () => { const v = q("#notaTit").value.trim(); if(v){ p.titulo = v; p.tocado = ahora(); guardar(); renderNotas(); } };
+    el.querySelectorAll("[data-nm]").forEach(b => b.onclick = () => { notaModo = b.dataset.nm; renderNotas(); if(notaModo === "editar") q("#notaTxt").focus(); });
+    const t = q("#notaTxt"); if(t) t.oninput = () => { p.texto = t.value; p.tocado = ahora(); guardar(); };
+    q("#bNotaDel").onclick = () => { if(!confirm("¿Eliminar la nota «" + p.titulo + "»?")) return; const snap = foto(); datos.paginas = datos.paginas.filter(x => x.id !== p.id); notaSel = null; guardar(); renderNotas(); toast("Nota eliminada", snap); };
+    q("#bNotaVolver").onclick = () => { notaSel = null; renderNotas(); };
+  }
+}
+
+/* ---------- buscador global ---------- */
+let busSel = 0, busRes = [];
+function abrirBuscador(){ const b = q("#buscador"); b.classList.add("open"); const i = q("#busTxt"); i.value = ""; busRes = []; busSel = 0; q("#busRes").innerHTML = `<div class="aviso" style="padding:14px">Busca en cuadros, pasos, notas, tareas, bandeja y citas.</div>`; setTimeout(() => i.focus(), 30); }
+function cerrarBuscador(){ q("#buscador").classList.remove("open"); }
+function buscar(txt){
+  const f = norm(txt); if(f.length < 2) return [];
+  const out = []; const coincide = (s) => norm(s).includes(f);
+  const trozo = (s) => { const i = norm(s).indexOf(f); if(i < 0) return ""; return (i > 30 ? "…" : "") + String(s).slice(Math.max(0, i - 30), i + 60).replace(/\n/g, " "); };
+  for(const n of datos.nodos){ if(n.tipo === "contexto") continue; const enT = coincide(n.titulo), tx = textoDeNodo(n); if(enT || coincide(tx) || coincide(n.hecho_cuando||"")){ const e = espacioDe(n.id); out.push({ k: n.tipo === "objetivo" ? "espacio" : n.tipo, t:n.titulo, s: enT ? [e && e.nombre, ...ruta(n.padre)].filter(Boolean).join(" › ") + (archivadoEf(n) ? " · archivado" : "") : trozo(tx), c: colorEsp(e && e.id), abre: () => abrirClave(n.id), peso: enT ? 0 : 2 }); } }
+  for(const p of (datos.paginas||[])){ const enT = coincide(p.titulo); if(enT || coincide(p.texto)) out.push({ k:"nota", t:p.titulo, s: enT ? "nota" : trozo(p.texto), c:"var(--grisBloque)", abre: () => abrirNota(p.id), peso: enT ? 0 : 2 }); }
+  for(const t of datos.tareas) if(coincide(t.titulo)) out.push({ k:"tarea", t:t.titulo, s: t.hecho ? "hecha" : "tarea suelta", c: colorEsp(t.espacio), abre: () => abrirTarea(t.id), peso:1 });
+  for(const b of datos.bandeja) if(coincide(b.texto)) out.push({ k:"bandeja", t:b.texto, s: b.estado, c:"var(--ocre)", abre: () => abrirBandeja(b.id), peso:1 });
+  for(const ev of datos.eventos) if(coincide(ev.texto)) out.push({ k:"cita", t:ev.texto, s: fechaCorta(ev.fecha) + (ev.hora ? " " + ev.hora : ""), c:"var(--azul)", abre: () => { calMes = ev.fecha.slice(0,7); ir("calendario"); abrirDia(ev.fecha); }, peso:1 });
+  return out.sort((a,b) => a.peso - b.peso).slice(0, 40);
+}
+function pintarBusqueda(){
+  const r = q("#busRes"); const txt = q("#busTxt").value;
+  r.innerHTML = busRes.length ? busRes.map((x,i) => `<div class="busIt ${i === busSel ? 'on' : ''}" data-i="${i}"><i style="background:${x.c}"></i><div><b>${esc(x.t)}</b><small>${esc(x.s||"")}</small></div><span>${x.k}</span></div>`).join("") : `<div class="aviso" style="padding:14px">${norm(txt).length < 2 ? "Escribe al menos dos letras." : "Nada con ese texto."}</div>`;
+  r.querySelectorAll("[data-i]").forEach(d => d.onclick = () => { const x = busRes[+d.dataset.i]; cerrarBuscador(); x.abre(); });
+  const on = r.querySelector(".busIt.on"); if(on) on.scrollIntoView({ block:"nearest" });
+}
+q("#busTxt").addEventListener("input", () => { busRes = buscar(q("#busTxt").value); busSel = 0; pintarBusqueda(); });
+q("#busTxt").addEventListener("keydown", (e) => {
+  if(e.key === "ArrowDown"){ e.preventDefault(); busSel = Math.min(busRes.length - 1, busSel + 1); pintarBusqueda(); }
+  else if(e.key === "ArrowUp"){ e.preventDefault(); busSel = Math.max(0, busSel - 1); pintarBusqueda(); }
+  else if(e.key === "Enter"){ const x = busRes[busSel]; if(x){ cerrarBuscador(); x.abre(); } }
+  else if(e.key === "Escape"){ e.stopPropagation(); cerrarBuscador(); }
+});
+q("#buscador").addEventListener("click", (e) => { if(e.target === q("#buscador")) cerrarBuscador(); });
+document.querySelectorAll("[data-buscar]").forEach(b => b.addEventListener("click", (e) => { e.preventDefault(); abrirBuscador(); }));
+document.addEventListener("keydown", (e) => {
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); abrirBuscador(); }
+  else if(e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){ e.preventDefault(); abrirBuscador(); }
+});
+
+/* ---------- Árbol: tablero / cronograma / mapa ---------- */
+function modoArbolRender(){
+  const m = q("#modoArbol");
+  m.innerHTML = `<span class="seg"><button data-am="tablero" class="${arbolModo==='tablero'?'on':''}">Tablero</button><button data-am="crono" class="${arbolModo==='crono'?'on':''}">Cronograma</button><button data-am="mapa" class="${arbolModo==='mapa'?'on':''}">Mapa</button></span>`;
+  m.querySelectorAll("[data-am]").forEach(b => b.onclick = () => { arbolModo = b.dataset.am; renderArbol(); });
+  const tab = arbolModo === "tablero"; q("#vArbol .objetivo").style.display = tab ? "" : "none"; q("#pestanas").style.display = tab ? "" : "none";
+  if(tab) return false;
+  const el = q("#arbol"); if(arbolModo === "crono") renderCrono(el); else renderMapa(el);
+  return true;
+}
+function diasEntre(a, b){ return Math.round((aFecha(b) - aFecha(a)) / 86400000); }
+function renderCrono(el){
+  const h0 = hoy(); const filas = []; let sin = 0;
+  for(const r of raices()){ const fs = [];
+    for(const c of hijosVivos(r.id)){ let ini = c.inicio || c.activado || c.creado || null, fin = c.plazo || null;
+      if(!c.plazo && !c.inicio){ sin++; continue; }
+      if(!fin) fin = sumar(ini, 7); if(!ini || ini > fin) ini = sumar(fin, -7);
+      fs.push({ c, ini, fin, sinPlazo: !c.plazo }); }
+    if(fs.length) filas.push({ r, fs }); }
+  if(!filas.length){ el.innerHTML = `<div class="aviso" style="padding:30px 0">Ningún cuadro de este espacio tiene fechas. Abre un cuadro y ponle plazo o inicio para verlo aquí.</div>`; return; }
+  const todos = filas.flatMap(x => x.fs); let min = todos.reduce((m,x) => x.ini < m ? x.ini : m, h0), max = todos.reduce((m,x) => x.fin > m ? x.fin : m, h0);
+  min = sumar(min, -3); max = sumar(max, 7); const dias = diasEntre(min, max) + 1; const ancho = Math.max(320, (el.clientWidth || 1200) - 250); const px = Math.max(3, Math.min(22, ancho / dias)); const W = Math.round(dias * px);
+  let cab = ""; let d = min; while(d <= max){ const dd = aFecha(d); const finMes = fechaStr(new Date(dd.getFullYear(), dd.getMonth() + 1, 0)); const hasta = finMes < max ? finMes : max; const w = (diasEntre(d, hasta) + 1) * px; cab += `<div class="mesC" style="width:${w}px">${w > 46 ? MESES[dd.getMonth()].slice(0,3) + " " + String(dd.getFullYear()).slice(2) : ""}</div>`; d = sumar(hasta, 1); }
+  const xHoy = diasEntre(min, h0) * px + px / 2; const ce = colorEsp(espacioSel);
+  let h = `<div class="crono"><div class="cronoIn" style="width:${W + 240}px"><div class="cFila cCab"><div class="cNom"></div><div class="cPista" style="width:${W}px">${cab}</div></div>`;
+  for(const g of filas){
+    h += `<div class="cFila grupo"><div class="cNom"><b>${esc(g.r.titulo)}</b></div><div class="cPista" style="width:${W}px"><i class="hoyL" style="left:${xHoy}px"></i></div></div>`;
+    for(const x of g.fs){ const c = x.c; const venc = c.estado !== "hecho" && c.plazo && c.plazo < h0; const col = c.estado === "hecho" ? "var(--verde)" : venc ? "var(--rojo)" : ce;
+      const l = diasEntre(min, x.ini) * px, w = Math.max(px, (diasEntre(x.ini, x.fin) + 1) * px);
+      h += `<div class="cFila" data-id="${c.id}"><div class="cNom" title="${esc(c.titulo)}">${esc(c.titulo)}</div><div class="cPista" style="width:${W}px"><i class="hoyL" style="left:${xHoy}px"></i><div class="barra ${c.estado} ${x.sinPlazo ? 'sinPlazo' : ''}" style="left:${l}px;width:${w}px;--b:${col}" title="${esc(c.titulo)} · ${fechaCorta(x.ini)} → ${x.sinPlazo ? 'sin plazo' : fechaCorta(x.fin)}"><span>${fechaCorta(x.fin)}</span></div></div></div>`; }
+  }
+  h += `</div></div><div class="resumenSem"><span><i style="background:${ce}"></i>en curso</span><span><i style="background:var(--verde)"></i>hecho</span><span><i style="background:var(--rojo)"></i>vencido</span><span>línea vertical: hoy</span>${sin ? `<span style="margin-left:auto">${sin} cuadro${sin === 1 ? '' : 's'} sin fechas no aparece${sin === 1 ? '' : 'n'}</span>` : ''}</div>`;
+  el.innerHTML = h;
+  el.querySelectorAll(".cFila[data-id]").forEach(f => f.onclick = () => abrir(f.dataset.id));
+  const sc = el.querySelector(".crono"); sc.scrollLeft = Math.max(0, xHoy - 200);
+}
+function renderMapa(el){
+  const N = [], E = [], idx = {};
+  const add = (o) => { idx[o.id] = N.length; N.push(o); };
+  const es = espacios(); es.forEach((e,i) => { const a = 2 * Math.PI * i / Math.max(1, es.length); add({ id:e.id, t:e.nombre, k:"esp", c:e.color, r:15, x: es.length > 1 ? Math.cos(a) * 320 : 0, y: es.length > 1 ? Math.sin(a) * 320 : 0 }); });
+  const tipos = mapaPasos ? ["raiz","cuadro","paso"] : ["raiz","cuadro"];
+  for(const t of tipos) for(const n of datos.nodos){ if(n.tipo !== t || !vivo(n) || idx[n.padre] == null) continue; const p = N[idx[n.padre]]; const k = N.length; const a = k * 2.399963; const d = t === "raiz" ? 190 : t === "cuadro" ? 105 : 40;
+    add({ id:n.id, t:n.titulo, k:t, c: colorEsp(espacioDe(n.id)?.id), r: t === "raiz" ? 10 : t === "cuadro" ? 6 : 3.5, x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, est:n.estado }); E.push({ a: idx[n.padre], b: k, k:"arbol", L: d }); }
+  if(mapaNotas) (datos.paginas||[]).forEach((p,i) => { const a = i * 2.399963; add({ id:"nota:" + p.id, t:p.titulo, k:"nota", c:"#8a877f", r:6, x: Math.cos(a) * 420, y: Math.sin(a) * 420 }); });
+  let nLinks = 0; for(const o of origenes()){ if(idx[o.clave] == null) continue; for(const t of enlacesDe(o.texto)){ const r = resolverEnlace(t); if(r && idx[r.clave] != null && r.clave !== o.clave){ E.push({ a: idx[o.clave], b: idx[r.clave], k:"link", L:120 }); nLinks++; } } }
+  // simulación de fuerzas (determinista, corta)
+  for(let it = 0; it < 220; it++){ const al = 1 - it / 220;
+    for(let i = 0; i < N.length; i++){ const a = N[i]; a.fx = -a.x * 0.004; a.fy = -a.y * 0.004; }
+    for(let i = 0; i < N.length; i++) for(let j = i + 1; j < N.length; j++){ const a = N[i], b = N[j]; let dx = a.x - b.x, dy = a.y - b.y; let d2 = dx*dx + dy*dy; if(d2 < 1){ dx = 1; dy = 0.5; d2 = 1.25; } if(d2 > 250000) continue; const f = 2600 / d2; const d = Math.sqrt(d2); dx /= d; dy /= d; a.fx += dx * f; a.fy += dy * f; b.fx -= dx * f; b.fy -= dy * f; }
+    for(const e of E){ const a = N[e.a], b = N[e.b]; const dx = b.x - a.x, dy = b.y - a.y; const d = Math.sqrt(dx*dx + dy*dy) || 1; const f = (d - e.L) * (e.k === "link" ? 0.02 : 0.06); a.fx += dx / d * f; a.fy += dy / d * f; b.fx -= dx / d * f; b.fy -= dy / d * f; }
+    for(const a of N){ a.x += Math.max(-12, Math.min(12, a.fx)) * al * 4; a.y += Math.max(-12, Math.min(12, a.fy)) * al * 4; } }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for(const a of N){ x0 = Math.min(x0, a.x); y0 = Math.min(y0, a.y); x1 = Math.max(x1, a.x); y1 = Math.max(y1, a.y); }
+  const vb = { x: x0 - 90, y: y0 - 60, w: (x1 - x0) + 180, h: (y1 - y0) + 120 };
+  const corto = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+  let s = `<div class="mapaBar"><label><input type="checkbox" id="mPasos" ${mapaPasos ? 'checked' : ''}/> Pasos</label><label><input type="checkbox" id="mNotas" ${mapaNotas ? 'checked' : ''}/> Notas</label><span class="aviso">${N.length} nodos · ${nLinks} enlaces [[ ]] · arrastra para mover, rueda para acercar, clic para abrir</span></div>`;
+  s += `<svg class="mapa" id="mapaSvg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" role="img" aria-label="Mapa de nodos">`;
+  s += E.map((e,i) => `<line data-e="${i}" class="${e.k}" x1="${N[e.a].x}" y1="${N[e.a].y}" x2="${N[e.b].x}" y2="${N[e.b].y}"/>`).join("");
+  s += N.map((a,i) => `<g class="nd ${a.k} ${a.est||''}" data-n="${i}" transform="translate(${a.x},${a.y})"><circle r="${a.r}" style="--c:${a.c}"/>${a.k !== "paso" ? `<text y="${a.r + (a.k === 'esp' ? 15 : 11)}">${esc(corto(a.t, a.k === "cuadro" ? 22 : 34))}</text>` : ''}<title>${esc(a.t)}</title></g>`).join("");
+  s += `</svg>`; el.innerHTML = s;
+  q("#mPasos").onchange = () => { mapaPasos = q("#mPasos").checked; renderMapa(el); }; q("#mNotas").onchange = () => { mapaNotas = q("#mNotas").checked; renderMapa(el); };
+  const svg = q("#mapaSvg"); const pone = () => svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  const aSvg = (ev) => { const r = svg.getBoundingClientRect(); const esc2 = Math.max(vb.w / r.width, vb.h / r.height); const ox = (r.width * esc2 - vb.w) / 2, oy = (r.height * esc2 - vb.h) / 2; return { x: vb.x - ox + (ev.clientX - r.left) * esc2, y: vb.y - oy + (ev.clientY - r.top) * esc2, k: esc2 }; };
+  svg.addEventListener("wheel", (ev) => { ev.preventDefault(); const p = aSvg(ev); const f = ev.deltaY > 0 ? 1.15 : 0.87; vb.x = p.x - (p.x - vb.x) * f; vb.y = p.y - (p.y - vb.y) * f; vb.w *= f; vb.h *= f; pone(); }, { passive:false });
+  let drag = null;
+  svg.addEventListener("pointerdown", (ev) => { const g = ev.target.closest("g.nd"); const p = aSvg(ev); drag = { g, i: g ? +g.dataset.n : -1, px: ev.clientX, py: ev.clientY, sx: p.x, sy: p.y, vx: vb.x, vy: vb.y, movido: false }; svg.setPointerCapture(ev.pointerId); });
+  svg.addEventListener("pointermove", (ev) => { if(!drag) return; if(Math.abs(ev.clientX - drag.px) + Math.abs(ev.clientY - drag.py) > 4) drag.movido = true; if(!drag.movido) return;
+    const p = aSvg(ev);
+    if(drag.g){ const a = N[drag.i]; a.x = p.x; a.y = p.y; drag.g.setAttribute("transform", `translate(${a.x},${a.y})`); E.forEach((e,k) => { if(e.a !== drag.i && e.b !== drag.i) return; const l = svg.querySelector(`line[data-e="${k}"]`); l.setAttribute("x1", N[e.a].x); l.setAttribute("y1", N[e.a].y); l.setAttribute("x2", N[e.b].x); l.setAttribute("y2", N[e.b].y); }); }
+    else { vb.x = drag.vx - (ev.clientX - drag.px) * p.k; vb.y = drag.vy - (ev.clientY - drag.py) * p.k; pone(); } });
+  svg.addEventListener("pointerup", () => { const d = drag; drag = null; if(d && d.g && !d.movido) abrirClave(N[d.i].id); });
+}
+
+/* ---------- tareas repetidas ---------- */
+const TIPOS_REP = { diaria:"cada día", laborables:"de lunes a viernes", semanal:"cada semana", mensual:"cada mes" };
+function coincideRep(r, f){ if(r.tipo === "diaria") return true; if(r.tipo === "laborables") return dow(f) < 5; if(r.tipo === "semanal") return (r.dias||[]).includes(dow(f)); if(r.tipo === "mensual") return aFecha(f).getDate() === +r.diaMes; return false; }
+function textoRep(r){ if(r.tipo === "semanal") return "cada " + (r.dias||[]).map(d => DIAS[d]).join(", "); if(r.tipo === "mensual") return "el día " + r.diaMes + " de cada mes"; return TIPOS_REP[r.tipo] || r.tipo; }
+function generarRepetidas(){
+  let cambio = false; const h = hoy(), fin = sumar(h, 13);
+  for(const r of (datos.repetidas||[])){ let f = r.hasta && r.hasta >= h ? sumar(r.hasta, 1) : h;
+    while(f <= fin){ if(coincideRep(r, f)){ const t = nuevaTarea(r.titulo, espacio(r.espacio) ? r.espacio : espacios()[0].id); t.rep = r.id; agendar(f, "tarea:" + t.id, r.franja || "sinhora"); cambio = true; } f = sumar(f, 1); }
+    if(r.hasta !== fin){ r.hasta = fin; cambio = true; } }
+  return cambio;
+}
+function nuevaRepetida(o){ const r = { id: uid("r"), titulo: o.titulo, espacio: espacio(o.espacio) ? o.espacio : espacioSel, tipo: TIPOS_REP[o.tipo] ? o.tipo : "semanal", franja: ["manana","tarde","sinhora"].includes(o.franja) ? o.franja : "sinhora", creado: hoy() };
+  if(r.tipo === "semanal") r.dias = (o.dias && o.dias.length ? o.dias : [0]).map(Number).filter(d => d >= 0 && d <= 6); if(r.tipo === "mensual") r.diaMes = Math.max(1, Math.min(31, +o.diaMes || 1));
+  datos.repetidas.push(r); generarRepetidas(); return r; }
+function borrarRepetida(id){ const h = hoy(); const quitar = datos.tareas.filter(t => t.rep === id && !t.hecho && (agendadoEn("tarea:" + t.id, h) || "") >= h); for(const t of quitar) for(const g of Object.keys(datos.agenda)) quitarDeDia(g, "tarea:" + t.id); const ids = new Set(quitar.map(t => t.id)); datos.tareas = datos.tareas.filter(t => !ids.has(t.id)); datos.repetidas = datos.repetidas.filter(r => r.id !== id); }
+function renderRepetidasAjustes(){
+  const el = q("#ajRepetidas"); if(!el || !datos) return; const rs = datos.repetidas || [];
+  let h = rs.map(r => `<div class="espRow"><i style="width:10px;height:10px;border-radius:5px;background:${colorEsp(r.espacio)};flex:0 0 auto"></i><div style="flex:1;min-width:0"><b>${esc(r.titulo)}</b><div class="aviso">${esc(textoRep(r))} · ${FRANJA[r.franja]}</div></div><button class="btn rojo" data-delrep="${r.id}" title="Quitar">✕</button></div>`).join("") || `<div class="aviso">Ninguna todavía. Ejemplos: «Revisar facturas» cada lunes, «Revisión semanal» los viernes por la tarde.</div>`;
+  h += `<div class="repForm"><input id="repTit" placeholder="Qué se repite…" /><select id="repTipo"><option value="semanal">Cada semana</option><option value="diaria">Cada día</option><option value="laborables">Lunes a viernes</option><option value="mensual">Cada mes</option></select><span id="repDias" class="repDias">${DCORTO.map((d,i) => `<label><input type="checkbox" value="${i}" ${i === 0 ? 'checked' : ''}/>${d}</label>`).join("")}</span><input id="repDiaMes" type="number" min="1" max="31" value="1" style="width:70px;display:none" title="Día del mes" /><select id="repFranja"><option value="sinhora">Sin hora</option><option value="manana">Mañana</option><option value="tarde">Tarde</option></select><select id="repEsp">${espacios().map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join("")}</select><button class="btn act" id="bRepAdd">Añadir</button></div>`;
+  el.innerHTML = h;
+  const tipo = q("#repTipo"); tipo.onchange = () => { q("#repDias").style.display = tipo.value === "semanal" ? "" : "none"; q("#repDiaMes").style.display = tipo.value === "mensual" ? "" : "none"; };
+  q("#bRepAdd").onclick = () => { const t = q("#repTit").value.trim(); if(!t){ toast("Escribe qué se repite"); return; } const dias = [...el.querySelectorAll("#repDias input:checked")].map(x => +x.value); if(tipo.value === "semanal" && !dias.length){ toast("Marca al menos un día"); return; }
+    const snap = foto(); nuevaRepetida({ titulo:t, tipo:tipo.value, dias, diaMes:q("#repDiaMes").value, franja:q("#repFranja").value, espacio:q("#repEsp").value }); guardar(); render(); toast("Repetida creada: ya está en tus pizarras", snap); };
+  el.querySelectorAll("[data-delrep]").forEach(b => b.onclick = () => { const snap = foto(); borrarRepetida(b.dataset.delrep); guardar(); render(); toast("Repetida quitada", snap); });
+}
+
+/* ---------- Claude: operaciones y contexto nuevos ---------- */
+function contextoNotas(){ return (datos.paginas||[]).map(p => ({ id:p.id, titulo:p.titulo, texto:(p.texto||"").slice(0, 800) })); }
+function describirExtra(o){
+  if(o.op === "crear_nota") return "Crear nota «" + o.titulo + "»";
+  if(o.op === "escribir_pagina"){ const n = nodo(o.id) || pagina(o.id); return "Escribir la página de «" + (n ? n.titulo : o.id) + "»"; }
+  if(o.op === "repetir") return "Tarea repetida «" + o.titulo + "» · " + textoRep({ tipo:o.frecuencia, dias:(o.dias||[]).map(d => d - 1), diaMes:o.dia_mes });
+  return null;
+}
+function aplicarExtra(o, res, nuevos){
+  if(o.op === "crear_nota"){ if(!o.titulo) return false; const p = nuevaPagina(o.titulo, o.texto || "", espacio(res(o.espacio)) ? res(o.espacio) : null); nuevos["nuevo:" + o.titulo] = "nota:" + p.id; return true; }
+  if(o.op === "escribir_pagina"){ const id = res(o.id); const n = nodo(id); if(n){ n.pagina = o.texto || ""; n.tocado = hoy(); return true; } const p = pagina(String(id).replace(/^nota:/, "")); if(p){ p.texto = o.texto || ""; p.tocado = ahora(); return true; } return false; }
+  if(o.op === "repetir"){ if(!o.titulo) return false; nuevaRepetida({ titulo:o.titulo, tipo:o.frecuencia, dias:(o.dias||[]).map(d => d - 1), diaMes:o.dia_mes, franja:o.franja, espacio:res(o.espacio) }); return true; }
+  return false;
+}
+const SYSTEM_EXTRA = `
+
+NOVEDADES 3.0 (la app ahora se llama Tramo):
+- notas: páginas sueltas en Markdown {id, titulo, texto}. Cada nodo puede tener además "pagina" (Markdown). Dentro de cualquier texto, [[Título]] enlaza con una nota, un cuadro, una raíz o un espacio con ese título exacto; úsalo para conectar ideas.
+- repetidas: reglas que crean solas una tarea en la pizarra {id, titulo, tipo, dias, franja}.
+Operaciones nuevas:
+- {"op":"crear_nota","titulo":"...","texto":"<Markdown, puede llevar [[enlaces]]>"}
+- {"op":"escribir_pagina","id":"<id de nodo o de nota>","texto":"<Markdown completo, sustituye al anterior>"}
+- {"op":"repetir","titulo":"...","frecuencia":"diaria|laborables|semanal|mensual","dias":[1-7 con 1=lunes, solo semanal],"dia_mes":1-31,"franja":"manana|tarde|sinhora","espacio":"<id>"}
+Cuando Pablo te pase apuntes, un temario o un acta, guarda el contenido como nota o como página del cuadro correspondiente, bien estructurado y enlazado, además de crear los cuadros y pasos que toquen.`;

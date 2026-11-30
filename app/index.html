@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>La raíz</title>
+<title>Tramo</title>
 <meta name="theme-color" content="#fafaf8" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
 <link rel="icon" href="./icon-192.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<meta name="apple-mobile-web-app-title" content="La raíz" />
+<meta name="apple-mobile-web-app-title" content="Tramo" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -355,6 +355,45 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
   .tableroDia,.tableroSem{ grid-template-columns:1fr; } .colAg{ min-height:0; } .tableroDia .pool{ order:9; } .tableroSem .pool{ order:9; }
   .mes .d{ min-height:56px; padding:4px; } .mes .d .r{ font-size:9px; }
 }
+
+/* ---------- 3.0 · Tramo ---------- */
+.marca{ display:flex; align-items:center; gap:12px; margin-top:2px; } .marca .logo{ width:38px; height:38px; flex:0 0 auto; } .marca h1{ margin:0; }
+.buscarBtn{ display:inline-flex; align-items:center; gap:8px; border:1px solid var(--lineaFuerte); background:var(--blanco); color:var(--gris); border-radius:var(--radio); padding:6px 10px; font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; margin-right:8px; } .buscarBtn:hover{ border-color:var(--tinta); color:var(--tinta); }
+.buscarBtn kbd{ font-family:inherit; font-size:9px; border:1px solid var(--linea); border-radius:4px; padding:1px 5px; color:var(--grisClaro); }
+.buscador{ position:fixed; inset:0; z-index:70; background:rgba(26,24,20,.35); display:none; align-items:flex-start; justify-content:center; padding:10vh 16px 16px; } .buscador.open{ display:flex; }
+.busCaja{ width:min(680px,100%); background:var(--blanco); border-radius:12px; box-shadow:0 24px 60px rgba(28,27,24,.3); overflow:hidden; display:flex; flex-direction:column; max-height:76vh; }
+.busCaja input{ border:0; border-bottom:1px solid var(--linea); border-radius:0; padding:16px 18px; font-size:17px; outline:none; width:100%; }
+.busRes{ overflow:auto; } .busIt{ display:flex; gap:12px; align-items:center; padding:10px 18px; cursor:pointer; border-bottom:1px solid var(--suave); } .busIt.on,.busIt:hover{ background:var(--suave); }
+.busIt i{ width:9px; height:9px; border-radius:5px; flex:0 0 auto; } .busIt div{ flex:1; min-width:0; } .busIt b{ display:block; font-weight:500; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.busIt small{ display:block; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--grisClaro); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .busIt span{ font-family:'IBM Plex Mono',monospace; font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--grisClaro); }
+.arbolCab{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; } .arbolCab .chips{ margin:0; } .seg button.on{ background:var(--tinta); color:var(--papel); }
+.md{ font-size:14.5px; line-height:1.6; word-wrap:break-word; } .md h3{ font-size:20px; margin:14px 0 6px; letter-spacing:-.01em; } .md h4{ font-size:16px; margin:12px 0 4px; } .md h5{ font-size:14px; margin:10px 0 4px; text-transform:uppercase; letter-spacing:.06em; color:var(--gris); }
+.md p{ margin:0 0 10px; } .md ul,.md ol{ margin:0 0 10px; padding-left:22px; } .md li{ margin:2px 0; } .md li.chk{ list-style:none; margin-left:-20px; } .md li.chk.ok{ color:var(--grisClaro); text-decoration:line-through; }
+.md blockquote{ margin:0 0 10px; padding:4px 12px; border-left:3px solid var(--acento); color:var(--gris); } .md code{ font-family:'IBM Plex Mono',monospace; font-size:12.5px; background:var(--suave); padding:1px 5px; border-radius:4px; }
+.md pre{ font-family:'IBM Plex Mono',monospace; font-size:12px; background:var(--suave); padding:10px 12px; border-radius:6px; overflow:auto; margin:0 0 10px; } .md hr{ border:0; border-top:1px solid var(--linea); margin:12px 0; } .md > :first-child{ margin-top:0; }
+a.wl{ color:var(--azul); cursor:pointer; text-decoration:none; border-bottom:1px solid var(--azulClaro); } a.wl:hover{ background:var(--azulClaro); } a.wl.roto{ color:var(--ocre); border-bottom:1px dashed var(--ocre); }
+.retro{ margin-top:12px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:13px; } .retro .etq{ margin:0; }
+.lnk{ cursor:pointer; color:var(--azul); font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; }
+.pagEdit{ width:100%; min-height:180px; margin-top:8px; font-family:'IBM Plex Mono',monospace; font-size:13px; line-height:1.55; resize:vertical; } .pagEdit.grande{ min-height:calc(100vh - 380px); }
+.notasGrid{ display:grid; grid-template-columns:320px minmax(0,1fr); gap:20px; align-items:start; } .notasDer{ padding:18px 22px; min-height:calc(100vh - 300px); display:flex; flex-direction:column; gap:12px; } .hoja{ max-width:820px; }
+.notaIt{ background:var(--blanco); border:1px solid var(--linea); border-radius:var(--radio); padding:9px 12px; cursor:pointer; } .notaIt:hover{ border-color:var(--tinta); } .notaIt.on{ border:2px solid var(--ocre); padding:8px 11px; }
+.notaIt b{ display:block; font-weight:600; font-size:14px; } .notaIt small{ display:block; font-size:12px; color:var(--grisClaro); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .soloMovil{ display:none; }
+.crono{ overflow-x:auto; border:1px solid var(--linea); border-radius:10px; background:var(--blanco); margin-top:12px; } .cFila{ display:flex; align-items:center; border-bottom:1px solid var(--suave); cursor:pointer; } .cFila:hover{ background:#faf8f3; } .cFila.cCab,.cFila.grupo{ cursor:default; }
+.cNom{ flex:0 0 240px; width:240px; padding:7px 12px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; position:sticky; left:0; background:inherit; background-color:var(--blanco); z-index:2; border-right:1px solid var(--linea); }
+.cFila.grupo .cNom,.cFila.grupo{ background-color:var(--suave); } .cFila.grupo .cNom b{ font-size:13px; } .cPista{ position:relative; height:32px; display:flex; flex:0 0 auto; }
+.cFila.cCab .cPista{ height:26px; } .mesC{ font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--grisClaro); border-left:1px solid var(--linea); padding:6px 6px 0; box-sizing:border-box; white-space:nowrap; overflow:hidden; }
+.hoyL{ position:absolute; top:0; bottom:0; width:2px; background:var(--tinta); opacity:.55; } .barra{ position:absolute; top:7px; height:18px; border-radius:5px; background:var(--b); min-width:4px; } .barra span{ position:absolute; left:calc(100% + 6px); top:2px; font-family:'IBM Plex Mono',monospace; font-size:9.5px; color:var(--grisClaro); white-space:nowrap; }
+.barra.bloqueado{ background:transparent; border:1.5px dashed var(--b); } .barra.disponible{ opacity:.55; } .barra.sinPlazo{ background:repeating-linear-gradient(90deg,var(--b) 0 6px,transparent 6px 10px); }
+.mapaBar{ display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin:12px 0 8px; font-size:13px; } .mapaBar label{ display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+.mapa{ width:100%; height:calc(100vh - 300px); min-height:420px; border:1px solid var(--linea); border-radius:10px; background:#fbfaf7; touch-action:none; cursor:grab; user-select:none; }
+.mapa line{ stroke:var(--lineaFuerte); stroke-width:1; } .mapa line.link{ stroke:var(--azul); stroke-width:1.4; stroke-dasharray:5 4; }
+.mapa .nd{ cursor:pointer; } .mapa .nd circle{ fill:var(--c); stroke:#fff; stroke-width:1.5; } .mapa .nd.hecho circle{ fill:var(--verde); } .mapa .nd.bloqueado circle{ fill:#fff; stroke:var(--c); } .mapa .nd.nota circle{ fill:#fff; stroke:var(--grisBloque); stroke-width:2; }
+.mapa .nd text{ font-family:Figtree,sans-serif; font-size:9.5px; fill:var(--gris); text-anchor:middle; pointer-events:none; } .mapa .nd.esp text{ font-size:14px; font-weight:700; fill:var(--tinta); } .mapa .nd.raiz text{ font-size:11.5px; font-weight:600; fill:var(--tinta); } .mapa .nd:hover circle{ stroke:var(--tinta); }
+.repForm{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; } .repForm #repTit{ flex:1 1 220px; } .repDias{ display:inline-flex; gap:8px; } .repDias label{ display:inline-flex; gap:3px; align-items:center; font-family:'IBM Plex Mono',monospace; font-size:11px; }
+@media (max-width:720px){
+  .marca .logo{ width:30px; height:30px; } .buscarBtn{ display:none; } .notasGrid{ grid-template-columns:1fr; } .notasGrid.conNota .notasIzq{ display:none; } .notasGrid:not(.conNota) .notasDer{ display:none; } .soloMovil{ display:inline-block; } .notasDer{ padding:14px; }
+  .cNom{ flex-basis:130px; width:130px; } .mapa{ height:calc(100vh - 320px); } .pagEdit.grande{ min-height:50vh; }
+}
 </style>
 </head>
 <body>
@@ -362,15 +401,17 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
   <div class="cab">
     <div>
       <div class="fecha" id="fechaHoy"></div>
-      <h1 id="titulo">La raíz</h1>
+      <div class="marca"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="3" y="30" width="13" height="15" rx="2.5" fill="#e9a400"/><rect x="17.5" y="17" width="13" height="28" rx="2.5" fill="#2458d6"/><rect x="32" y="4" width="13" height="41" rx="2.5" fill="#0f9b63"/></svg><h1 id="titulo">Tramo</h1></div>
       <div class="lema" id="lema"></div>
     </div>
-    <a href="#" data-ir="ajustes" class="ajMovil" aria-label="Ajustes" title="Ajustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a><div class="der"><div><span class="pto" id="ptoDatos"></span><span id="txtDatos">sin datos</span></div><div id="txtActualizado">—</div><div id="txtVersion">v2.4.1</div></div>
+    <a href="#" data-buscar class="ajMovil" aria-label="Buscar" title="Buscar" style="margin-left:auto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></a>
+    <a href="#" data-ir="ajustes" class="ajMovil" aria-label="Ajustes" title="Ajustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a><div class="der"><div><span class="pto" id="ptoDatos"></span><span id="txtDatos">sin datos</span></div><div id="txtActualizado">—</div><div id="txtVersion">v3.0</div></div>
   </div>
   <div class="avisoGlobal" id="avisoGlobal"></div>
   <div class="nav" id="navTop">
-    <a href="#" data-ir="inicio">Inicio</a><a href="#" data-ir="hoy">Hoy</a><a href="#" data-ir="arbol">Árbol</a><a href="#" data-ir="bandeja">Bandeja <span id="navPend"></span></a><a href="#" data-ir="calendario">Calendario</a><a href="#" data-ir="revision">Revisión</a><a href="#" data-ir="archivo">Archivo</a><a href="#" data-ir="ajustes">Ajustes</a>
+    <a href="#" data-ir="inicio">Inicio</a><a href="#" data-ir="hoy">Hoy</a><a href="#" data-ir="arbol">Árbol</a><a href="#" data-ir="notas">Notas</a><a href="#" data-ir="bandeja">Bandeja <span id="navPend"></span></a><a href="#" data-ir="calendario">Calendario</a><a href="#" data-ir="revision">Revisión</a><a href="#" data-ir="archivo">Archivo</a><a href="#" data-ir="ajustes">Ajustes</a>
     <span class="sep"></span>
+    <button class="buscarBtn" data-buscar title="Buscar (Ctrl+K)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>Buscar<kbd>Ctrl K</kbd></button>
     <button class="claude" id="bChat"><span class="pt"></span>Claude</button>
   </div>
 
@@ -381,7 +422,7 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
   <section class="vista" id="vArchivo"><div class="archivo" id="archivo"></div></section>
 
   <section class="vista" id="vArbol">
-    <div class="chips" id="chipsArbol"></div>
+    <div class="arbolCab"><div class="chips" id="chipsArbol"></div><div id="modoArbol"></div></div>
     <div class="objetivo"><div class="copa" id="copa"></div><div class="tronco" id="tronco"></div></div>
     <div class="pestanas" id="pestanas"></div>
     <div id="arbol"></div>
@@ -397,6 +438,7 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
     </div>
   </section>
 
+  <section class="vista" id="vNotas"><div id="notas"></div></section>
   <section class="vista" id="vCalendario"><div id="calGrande"></div></section>
   <section class="vista" id="vRevision"><div class="rev" id="revision"></div></section>
 
@@ -419,6 +461,11 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
         <div class="aviso">Cada espacio es un frente de trabajo con su propio árbol: lo tuyo, un estudio, una sociedad… Nombre y color son tuyos.</div>
         <div class="lista" id="ajEspacios"></div>
         <div class="acciones"><button class="btn" id="bNuevoEspacio">+ Nuevo espacio</button></div>
+      </div>
+      <div class="tarjeta">
+        <h2>Tareas repetidas</h2>
+        <div class="aviso">Se crean solas en la pizarra del día que toca, con dos semanas de antelación.</div>
+        <div class="lista" id="ajRepetidas"></div>
       </div>
       <div class="tarjeta">
         <h2>Textos</h2>
@@ -453,9 +500,11 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
     </div>
   </div>
 </aside>
+<div class="buscador" id="buscador"><div class="busCaja"><input id="busTxt" placeholder="Buscar en todo: cuadros, notas, tareas, citas…" autocomplete="off" /><div class="busRes" id="busRes"></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="./config.js"></script>
+<script src="./tramo.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

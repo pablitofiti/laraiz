@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v2.4.1";
+const VERSION = "v3.0";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -141,7 +141,7 @@ function editar(id, campo, valor){ const n=nodo(id); if(valor==="" || valor==nul
 function toggleImportante(id, esBandeja){ const x = esBandeja ? itemBandeja(id) : nodo(id); if(!x) return; if(x.importante) delete x.importante; else x.importante = true; }
 
 /* textos editables */
-const TEXTOS_DEF = { f_hoy:"Hoy", f_semana:"Semana", f_arbol:"El árbol", f_bandeja:"Bandeja", f_calendario:"Calendario", f_revision:"Revisión", f_archivo:"Archivo", f_ajustes:"Ajustes" };
+const TEXTOS_DEF = { f_hoy:"Hoy", f_semana:"Semana", f_arbol:"El árbol", f_bandeja:"Bandeja", f_calendario:"Calendario", f_revision:"Revisión", f_archivo:"Archivo", f_ajustes:"Ajustes", f_notas:"Notas", f_mapa:"Mapa", f_crono:"Cronograma" };
 function texto(k){ return (datos.textos && datos.textos[k]) || TEXTOS_DEF[k] || ""; }
 function setTexto(k, v){ datos.textos = datos.textos || {}; if(v) datos.textos[k] = v; else delete datos.textos[k]; }
 
@@ -160,6 +160,9 @@ function migrar(){
     cambio = true;
   }
   if(!espacioSel || !espacio(espacioSel)) espacioSel = espacios()[0].id;
+  if(!datos.paginas){ datos.paginas = []; cambio = true; } if(!datos.repetidas){ datos.repetidas = []; cambio = true; }
+  if(!datos.titulo || datos.titulo === "La raíz"){ datos.titulo = "Tramo"; cambio = true; }
+  if(generarRepetidas()) cambio = true;
   return cambio;
 }
 
@@ -234,7 +237,8 @@ function porHacer(){
   }
   const peso = (n) => (n.estado === "activo" ? 0 : 2) - (n.importante ? 1 : 0); // activos e importantes primero
   const out = espacios().flatMap(e => porEsp[e.id].sort((a,b) => peso(a) - peso(b) || (a.plazo||"9999").localeCompare(b.plazo||"9999")).map(n => n.id));
-  for(const t of datos.tareas) if(!t.hecho) out.push("tarea:" + t.id);
+  const man = sumar(hoy(), 1);
+  for(const t of datos.tareas) if(!t.hecho && !(t.rep && agendadoEn("tarea:" + t.id, man))) out.push("tarea:" + t.id);
   for(const b of datos.bandeja) if(b.estado === "pendiente") out.push("band:" + b.id);
   return out;
 }
@@ -253,11 +257,13 @@ function atencion(){
 }
 
 /* ---------- vistas ---------- */
-const VISTAS = { inicio:"vInicio", hoy:"vHoy", arbol:"vArbol", bandeja:"vBandeja", calendario:"vCalendario", revision:"vRevision", archivo:"vArchivo", ajustes:"vAjustes" };
+const VISTAS = { inicio:"vInicio", hoy:"vHoy", arbol:"vArbol", bandeja:"vBandeja", calendario:"vCalendario", revision:"vRevision", archivo:"vArchivo", ajustes:"vAjustes", notas:"vNotas" };
 function ir(v, guardarEstado=true){
   if(v === "semana"){ agModo = "semana"; agFecha = hoy(); v = "hoy"; }
   else if(v === "mes"){ agModo = "mes"; agFecha = hoy(); v = "hoy"; }
   else if(v === "hoy"){ agModo = "dia"; agFecha = hoy(); }
+  else if(v === "mapa" || v === "crono"){ arbolModo = v; v = "arbol"; }
+  else if(v === "arbol" && guardarEstado && vista !== "arbol"){ arbolModo = "tablero"; }
   if(!VISTAS[v]) v = "inicio"; vista = v;
   document.querySelectorAll(".vista").forEach(el => el.classList.toggle("on", el.id === VISTAS[v]));
   document.querySelectorAll("[data-ir]").forEach(a => a.classList.toggle("on", a.dataset.ir === v));
@@ -290,7 +296,7 @@ function render(){
   const tv = $("#txtVersion"); if(tv) tv.textContent = VERSION;
   avisoGlobal();
   if(!datos){ $("#portada").innerHTML = '<div class="aviso">Sin datos. Ve a Ajustes y conecta Dropbox o vincula raiz.json.</div>'; return; }
-  $("#titulo").textContent = datos.titulo || "La raíz"; $("#lema").textContent = datos.lema || "";
+  $("#titulo").textContent = datos.titulo || "Tramo"; $("#lema").textContent = datos.lema || "";
   $("#txtActualizado").textContent = "act. " + (datos.actualizado || "").replace("T"," ").slice(0,16);
   const pend = datos.bandeja.filter(b => b.estado === "pendiente").length;
   $("#navPend").textContent = pend ? "· " + pend : ""; const cm = $("#cntMovil"); cm.style.display = pend ? "" : "none"; cm.textContent = pend;
@@ -303,11 +309,15 @@ function render(){
   else if(vista === "revision") renderRevision();
   else if(vista === "archivo") renderArchivo();
   else if(vista === "ajustes") renderAjustes();
+  else if(vista === "notas") renderNotas();
   if(selId) renderPanel();
 }
 
 /* ---------- portada ---------- */
 const ICONOS = {
+  notas:'<path d="M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7M9 16h7M9 8h3"/>',
+  mapa:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="9" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.2 7.2l7.4 1.4M7 8.3l1.4 7.3M16.4 11l-5.6 5.4"/>',
+  crono:'<path d="M3 5h18M3 5v15"/><rect x="6" y="8" width="8" height="3"/><rect x="10" y="13" width="9" height="3"/><rect x="7" y="18" width="5" height="2"/>',
   hoy:'<rect x="3" y="4" width="5" height="16"/><rect x="10" y="4" width="5" height="11"/><rect x="17" y="4" width="4" height="7"/>',
   semana:'<rect x="3" y="5" width="18" height="15"/><path d="M3 10h18M7.5 10v10M12 10v10M16.5 10v10"/>',
   arbol:'<rect x="8" y="3" width="8" height="4"/><path d="M12 7v5M12 12l-7 8M12 12v8M12 12l7 8"/>',
@@ -317,7 +327,7 @@ const ICONOS = {
   archivo:'<rect x="3" y="4" width="18" height="5"/><path d="M5 9v11h14V9M10 13h4"/>',
   ajustes:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
-const COLOR_FICHA = { hoy:"var(--acento)", semana:"var(--azul)", arbol:"var(--verde)", bandeja:"var(--ocre)", calendario:"var(--azul)", revision:"var(--verde)", archivo:"var(--grisBloque)", ajustes:"var(--grisBloque)" };
+const COLOR_FICHA = { notas:"var(--ocre)", mapa:"var(--azul)", crono:"var(--verde)", hoy:"var(--acento)", semana:"var(--azul)", arbol:"var(--verde)", bandeja:"var(--ocre)", calendario:"var(--azul)", revision:"var(--verde)", archivo:"var(--grisBloque)", ajustes:"var(--grisBloque)" };
 function icono(k){ return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${ICONOS[k]||""}</svg>`; }
 function renderInicio(){
   const el = $("#portada"); const at = atencion(); const h = hoy();
@@ -333,6 +343,9 @@ function renderInicio(){
     { k:"hoy", ir:"hoy", grande:true, dato: plan.length ? `${hechas}/${plan.length} hechas hoy` : "sin planificar · esto es lo que toca", lista: listaHoy },
     { k:"semana", ir:"semana", dato: `${semH}/${semT} esta semana` },
     { k:"arbol", ir:"arbol", dato: `${espacios().length} espacio${espacios().length===1?'':'s'} · ${cuadros.filter(c=>c.estado==='hecho').length}/${cuadros.length} cuadros` },
+    { k:"notas", ir:"notas", dato: (datos.paginas.length + datos.nodos.filter(n => n.pagina && vivo(n)).length) + " páginas" },
+    { k:"mapa", ir:"mapa", dato: "cómo se conecta todo" },
+    { k:"crono", ir:"crono", dato: cuadros.filter(c => c.plazo && c.estado !== "hecho").length + " cuadros con plazo" },
     { k:"bandeja", ir:"bandeja", dato: pend ? pend + " sin procesar" : "vacía" },
     { k:"calendario", ir:"calendario", dato: `${datos.eventos.filter(e => e.fecha >= h && e.fecha <= sumar(h,14)).length} citas en 2 semanas` },
     { k:"revision", ir:"revision", dato: datos.ultimaRevision ? "última: " + fechaCorta(datos.ultimaRevision) : "ninguna todavía" },
@@ -345,7 +358,7 @@ function renderInicio(){
   el.querySelectorAll("[data-abrirnodo]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrir(x.dataset.abrirnodo); });
   el.querySelectorAll("[data-abrirband]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrirBandeja(x.dataset.abrirband); });
   el.querySelectorAll("[data-ed]").forEach(x => editable(x, texto(x.dataset.ed), v => setTexto(x.dataset.ed, v)));
-  editable($("#titulo"), datos.titulo || "La raíz", v => { datos.titulo = v || "La raíz"; });
+  editable($("#titulo"), datos.titulo || "Tramo", v => { datos.titulo = v || "Tramo"; });
   editable($("#lema"), datos.lema || "", v => { datos.lema = v; });
 }
 
@@ -543,6 +556,8 @@ function renderArbol(){
   $("#chipsArbol").innerHTML = espacios().map(e => `<span class="chipEsp ${e.id===espacioSel?'on':'off'}" data-esp="${e.id}"><i style="background:${e.color}"></i>${esc(e.nombre)}<small>${raices(e.id).length}</small></span>`).join("") + `<span class="chipEsp nuevo" id="bChipNuevo">+ espacio</span>`;
   $("#chipsArbol").querySelectorAll("[data-esp]").forEach(c => c.onclick = () => { espacioSel = c.dataset.esp; localStorage.setItem(LS_ESP, espacioSel); raizMovil = null; renderArbol(); });
   $("#bChipNuevo").onclick = () => { const n = prompt("Nombre del nuevo espacio (un trabajo, un proyecto grande, lo personal…)"); if(!n || !n.trim()) return; espacioSel = nuevoEspacio(n.trim()); localStorage.setItem(LS_ESP, espacioSel); guardar(); render(); };
+  $("#arbol").style.setProperty("--ce", colorEsp(espacioSel));
+  if(modoArbolRender()) return;
   const obj = nodo(espacioSel); const tronco = datos.nodos.find(n => n.tipo === "contexto" && n.espacio === espacioSel);
   $("#copa").textContent = obj ? obj.titulo : ""; $("#tronco").textContent = tronco ? tronco.titulo : "";
   if(obj) editable($("#copa"), obj.titulo, v => { if(v) obj.titulo = v; });
@@ -605,7 +620,7 @@ function instalarArrastre(arbol){
 function fijarFondo(){ const on = $("#panel").classList.contains("open") || $("#chat").classList.contains("open"); document.documentElement.classList.toggle("fijo", on); document.body.classList.toggle("fijo", on); }
 function abrirFicha(ruta, titulo){ $("#panel").classList.add("open"); $("#velo").classList.add("open"); fijarFondo(); $("#pAtras").innerHTML = ""; $("#pRuta").textContent = ruta; const t = $("#pTitulo"); t.textContent = titulo; t.classList.remove("ed"); t.ondblclick = null; t.title = ""; $("#pMenu").innerHTML = ""; $("#pCuerpo").scrollTop = 0; }
 function abrir(id){ const n = nodo(id); if(!n) return; const e = espacioDe(id); if(e && e.id !== espacioSel && vista === "arbol") espacioSel = e.id; selId = id; abrirFicha("", n.titulo); renderPanel(); if(vista === "arbol") renderArbol(); }
-function cerrarPanel(){ selId = null; calDia = null; $("#panel").classList.remove("open"); $("#velo").classList.remove("open"); fijarFondo(); document.querySelectorAll(".menuRaiz").forEach(m => m.remove()); }
+function cerrarPanel(){ selId = null; calDia = null; fichaPagEdit = null; $("#panel").classList.remove("open"); $("#velo").classList.remove("open"); fijarFondo(); document.querySelectorAll(".menuRaiz").forEach(m => m.remove()); }
 function renderPanel(){
   const n = nodo(selId); if(!n){ cerrarPanel(); return; }
   const e = espacioDe(n.id); const arch = archivadoEf(n); const hs = hijosVivos(n.id); const hechos = hs.filter(x => x.estado === "hecho").length;
@@ -639,7 +654,8 @@ function renderPanel(){
   main += `</div>`;
   if(n.estado === "activo" || n.tipo === "raiz" || hs.length) main += `<div class="acciones" style="margin-top:8px"><input id="nuevoPaso" placeholder="${n.tipo==='raiz'?'Nuevo cuadro… (Enter)':'Nuevo paso… (Enter)'}" style="flex:1" /><button class="btn" data-a="nuevoPaso">+</button></div>`; else main += `<div class="aviso" style="margin-top:6px">Actívalo para desglosarlo en pasos.</div>`;
   main += `</div>`;
-  main += `<div><div class="cabPasos"><h4>Notas</h4><span>${(n.notas||[]).length}</span></div><textarea class="notaIn" id="nuevaNota" placeholder="Apunta algo y pulsa Enter (Mayús+Enter para salto de línea)" style="margin-top:8px"></textarea><div class="lista" style="margin-top:8px">${(n.notas||[]).map(x => `<div class="nota"><div class="f">${x.fecha}</div>${esc(x.texto)}</div>`).join("")}</div></div>`;
+  main += `<div><div class="cabPasos"><h4>Notas</h4><span>${(n.notas||[]).length}</span></div><textarea class="notaIn" id="nuevaNota" placeholder="Apunta algo y pulsa Enter (Mayús+Enter para salto de línea)" style="margin-top:8px"></textarea><div class="lista" style="margin-top:8px">${(n.notas||[]).map(x => `<div class="nota"><div class="f">${x.fecha}</div>${mdInline(x.texto)}</div>`).join("")}</div></div>`;
+  main = main.replace('<div><div class="cabPasos"><h4>Notas</h4>', paginaFichaHtml(n) + '<div><div class="cabPasos"><h4>Notas rápidas</h4>');
   let lado = `<div class="bloque">`;
   if(n.estado === "disponible") lado += `<button class="btn act" data-a="activar">Activar</button>`;
   else if(n.estado === "activo" && n.tipo !== "raiz") lado += `<button class="btn act" data-a="hecho">Marcar hecho</button>`;
@@ -649,7 +665,7 @@ function renderPanel(){
   lado += `<button class="btn sec" data-a="imp">${n.importante ? "★ Quitar importante" : "☆ Marcar importante"}</button></div>`;
   lado += `<div class="bloque"><div class="campo"><label class="etq">Plazo</label><input data-e="plazo" type="date" value="${n.plazo||''}" /></div><div class="campo"><label class="etq">Inicio</label><input data-e="inicio" type="date" value="${n.inicio||''}" /></div><div class="campo"><label class="etq">Hecho cuando…</label><input data-e="hecho_cuando" value="${esc(n.hecho_cuando||'')}" placeholder="Criterio verificable" /></div></div>`;
   h += `<div class="fichaGrid"><div class="principal">${main}</div><div class="lado">${lado}</div></div>`;
-  const c = $("#pCuerpo"); c.innerHTML = h;
+  const c = $("#pCuerpo"); c.innerHTML = h; instalarPaginaFicha(n, c);
   c.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const a = b.dataset.a; const snap = foto();
     if(a==="imp") toggleImportante(n.id, false); if(a==="activar") activar(n.id); if(a==="hecho") marcarHecho(n.id); if(a==="reabrir") reabrir(n.id);
     if(a==="restaurar"){ restaurar(n.id); toast("Restaurado"); }
@@ -755,7 +771,7 @@ function renderArchivo(){
 }
 
 /* ---------- ajustes ---------- */
-function renderAjustes(){
+function renderAjustes(){ renderRepetidasAjustes();
   const ak = $("#apiKey"); if(document.activeElement !== ak) ak.value = localStorage.getItem(LS_API) || "";
   $("#modelo").value = localStorage.getItem(LS_MODELO) || "claude-sonnet-5-5"; $("#bDropbox").textContent = localStorage.getItem(LS_RT) ? "Dropbox conectado" : "Conectar Dropbox";
   const es = espacios();
@@ -815,10 +831,11 @@ async function dbxSubir(txt){ const t = await dbxToken(); const r = await fetch(
    ============================================================ */
 let chatMsgs = []; localStorage.removeItem(LS_CHAT); // 2.2: el chat empieza en limpio en cada arranque
 const NOMBRE_MODELO = { "claude-sonnet-5-5":"Sonnet 5.5", "claude-opus-5-5":"Opus 5.5", "claude-haiku-5-5":"Haiku 5.5" };
+const SYSTEM_TODO = () => SYSTEM + SYSTEM_EXTRA;
 const modeloActual = () => localStorage.getItem(LS_MODELO) || "claude-sonnet-5-5";
 const SUGERENCIAS = [["Planifícame el día de hoy", "Planifícame el día de hoy: reparte en mañana y tarde lo que más importa, respetando las citas fijas."],["Procesa la bandeja", "Procesa la bandeja: dime qué es cada cosa y dónde la meterías (paso, cuadro, tarea, calendario o algún día)."],["¿Qué me toca ahora?", "¿Qué me toca ahora mismo? Mira lo activo, lo vencido y lo importante y dime por dónde empiezo."],["Hagamos la revisión semanal", "Hagamos la revisión semanal: repasa conmigo lo hecho, lo parado y los plazos, y cierra la revisión con una línea."]];
 let adjuntos = [];
-const SYSTEM = `Eres Claude dentro de "La raíz", la app de objetivos y planificación de Pablo Tejada Díaz (arquitecto en Málaga). Hablas en español, directo y breve, como un socio que organiza, no como un asistente genérico.
+const SYSTEM = `Eres Claude dentro de "Tramo" (antes "La raíz"), la app de objetivos y planificación de Pablo Tejada Díaz (arquitecto en Málaga). Hablas en español, directo y breve, como un socio que organiza, no como un asistente genérico.
 
 MODELO DE DATOS (JSON "raiz"):
 - espacios: los frentes de trabajo que Pablo ha creado {id, nombre}. Cada espacio es un nodo "objetivo" (padre null, mismo id) con su propio árbol.
@@ -851,11 +868,12 @@ CRITERIOS. Propón cambios solo cuando Pablo pida organizar, planificar, desglos
 PLANIFICAR UN DÍA: pocas cosas (4-6 en total), lo vencido e importante primero; respeta las citas fijas (antes de las 14:00 son de mañana); mezcla espacios con criterio; usa "agendar" con refs de lo que ya existe (pasos activos, cuadros, tareas, bandeja) y "tarea" solo para lo que no existe.
 PLANIFICAR UNA SEMANA: reparte de lunes a viernes con huecos libres, no llenes el fin de semana salvo que lo pida, usa franja "sinhora" si no hace falta concretar.`;
 function contextoRaiz(){
-  const n = datos.nodos.filter(x => vivo(x)).map(x => { const o = { id:x.id, padre:x.padre, tipo:x.tipo, titulo:x.titulo, estado:x.estado, orden:x.orden }; for(const k of ["hecho_cuando","inicio","plazo","importante","cerrado"]) if(x[k]!=null) o[k]=x[k]; if(x.notas&&x.notas.length) o.notas = x.notas.slice(0,3).map(z=>z.fecha+": "+z.texto); return o; });
+  const n = datos.nodos.filter(x => vivo(x)).map(x => { const o = { id:x.id, padre:x.padre, tipo:x.tipo, titulo:x.titulo, estado:x.estado, orden:x.orden }; for(const k of ["hecho_cuando","inicio","plazo","importante","cerrado"]) if(x[k]!=null) o[k]=x[k]; if(x.pagina) o.pagina = x.pagina.slice(0, 600); if(x.notas&&x.notas.length) o.notas = x.notas.slice(0,3).map(z=>z.fecha+": "+z.texto); return o; });
   const h = hoy(); const ag = {}; for(let i=-1;i<14;i++){ const f = sumar(h, i); const d = datos.agenda[f]; if(d) ag[f] = { manana:d.manana||[], tarde:d.tarde||[], sinhora:d.sinhora||[], hecho:d.hecho||[] }; }
   return JSON.stringify({ hoy: h, dia_semana: DIAS[dow(h)], espacios: espacios().map(e => ({ id:e.id, nombre:e.nombre })), nodos: n,
     bandeja: datos.bandeja.filter(b => b.estado !== "archivado").map(b => ({ id:b.id, fecha:b.fecha, texto:b.texto, estado:b.estado, importante:b.importante })),
-    tareas: datos.tareas.filter(t => !t.hecho).map(t => ({ id:t.id, titulo:t.titulo, espacio:t.espacio, importante:t.importante })),
+    notas: contextoNotas(), repetidas: datos.repetidas,
+    tareas: datos.tareas.filter(t => !t.hecho && !(t.rep && agendadoEn("tarea:" + t.id, sumar(h, 1)))).map(t => ({ id:t.id, titulo:t.titulo, espacio:t.espacio, importante:t.importante })),
     eventos: datos.eventos.filter(e => e.fecha >= sumar(h,-14) && e.fecha <= sumar(h,60)), agenda: ag, ultimaRevision: datos.ultimaRevision, revisiones: (datos.revisiones||[]).slice(0,3) });
 }
 function abrirChat(){ $("#chat").classList.add("open"); fijarFondo(); renderChat(); if(!localStorage.getItem(LS_API)) sysMsg("Falta la clave de API: ponla en Ajustes → Claude."); setTimeout(()=>$("#chatTxt").focus(), 100); }
@@ -897,7 +915,7 @@ async function enviar(){
     const ult = historial[historial.length-1];
     historial[historial.length-1] = { role:"user", content: [ { type:"text", text: "ESTADO ACTUAL (JSON):\n" + contextoRaiz() }, ...(Array.isArray(ult.content) ? ult.content : [{type:"text", text: ult.content}]) ] };
     while(historial.length && historial[0].role !== "user") historial.shift();
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method:"POST", headers:{ "content-type":"application/json", "x-api-key": key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" }, body: JSON.stringify({ model: modelo, max_tokens: 4000, system: SYSTEM, messages: historial }) });
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method:"POST", headers:{ "content-type":"application/json", "x-api-key": key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" }, body: JSON.stringify({ model: modelo, max_tokens: 4000, system: SYSTEM_TODO(), messages: historial }) });
     const j = await r.json(); if(!r.ok) throw new Error((j.error && j.error.message) || r.status);
     const bruto = (j.content||[]).filter(c => c.type === "text").map(c => c.text).join("\n");
     let parsed = null; try{ parsed = JSON.parse(bruto); }catch(e){ const mm = bruto.match(/\{[\s\S]*\}/); if(mm){ try{ parsed = JSON.parse(mm[0]); }catch(e2){} } }
@@ -924,7 +942,7 @@ function describirOp(o){
     case "agendar": return "Planificar " + t(o.ref) + " · " + fechaCorta(o.fecha) + " " + fr(o.franja);
     case "desagendar": return "Quitar " + t(o.ref) + " del " + fechaCorta(o.fecha);
     case "revision": return "Cerrar revisión semanal: " + o.texto;
-    default: return "Operación desconocida: " + o.op;
+    default: return describirExtra(o) || "Operación desconocida: " + o.op;
   }
 }
 function proponer(cambios){
@@ -959,7 +977,7 @@ function aplicar(cambios){
       case "agendar": { const ref = res(o.ref); if(!agendar(o.fecha, ref, FRANJA[o.franja] ? o.franja : "sinhora")) throw 0; break; }
       case "desagendar": desagendar(o.fecha, res(o.ref)); break;
       case "revision": datos.revisiones.unshift({ fecha: hoy(), texto: o.texto }); datos.ultimaRevision = hoy(); break;
-      default: throw 0;
+      default: if(!aplicarExtra(o, res, nuevos)) throw 0;
     } ok++; }catch(e){ err++; console.warn("op fallida", o, e); } }
   return { ok, err };
 }
@@ -989,7 +1007,7 @@ $("#bNuevoEspacio").onclick = () => { const n = prompt("Nombre del nuevo espacio
 $("#bCerrar").onclick = () => { cerrarPanel(); render(); }; $("#velo").onclick = () => { cerrarPanel(); render(); }; $("#panel").addEventListener("click", (e) => { if(e.target === $("#panel")){ cerrarPanel(); render(); } });
 $("#bCapturar").onclick = () => { const t=$("#bandejaTxt").value.trim(); if(t){ capturar(t); $("#bandejaTxt").value=""; guardar(); render(); } };
 $("#bandejaTxt").addEventListener("keydown", e => { if(e.key==="Enter") $("#bCapturar").click(); });
-document.addEventListener("keydown", e => { if(e.key === "Escape"){ const menus = document.querySelectorAll(".menuPos,.menuRaiz"); if(menus.length){ menus.forEach(m => m.remove()); return; } if($("#chat").classList.contains("open")) cerrarChat(); else if($("#panel").classList.contains("open")){ cerrarPanel(); render(); } } });
+document.addEventListener("keydown", e => { if(e.key === "Escape"){ if($("#buscador").classList.contains("open")){ cerrarBuscador(); return; } const menus = document.querySelectorAll(".menuPos,.menuRaiz"); if(menus.length){ menus.forEach(m => m.remove()); return; } if($("#chat").classList.contains("open")) cerrarChat(); else if($("#panel").classList.contains("open")){ cerrarPanel(); render(); } } });
 
 (async () => {
   const q = new URLSearchParams(location.search);

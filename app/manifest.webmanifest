@@ -1,7 +1,7 @@
 {
-  "name": "La raíz",
-  "short_name": "La raíz",
-  "description": "Árbol de objetivos: ilusión, pasión y luego obsesión",
+  "name": "Tramo",
+  "short_name": "Tramo",
+  "description": "Objetivos, pizarras y notas enlazadas",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

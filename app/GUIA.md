@@ -54,3 +54,13 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 ## Novedades 2.4
 - **Colores crema**: fondo blanco, y los bloques de color (amarillo, rojo, azul, naranja, verde) pasan a tonos más suaves, tipo pastel cálido.
 - **Revisión**: cada sección va en una tarjeta crema más oscura con borde de color arriba, y las filas con borde más marcado.
+
+## Novedades 3.0 · ahora se llama Tramo
+- **Nombre y logo**: la app pasa a llamarse Tramo, con la escalera de tres bloques. En el iPhone, borra el icono antiguo y vuelve a "Añadir a pantalla de inicio" para ver el nuevo. Tus datos, Dropbox y la clave de Claude no cambian.
+- **Notas**: sección nueva con páginas en Markdown (títulos con #, listas con -, casillas con - [ ], **negrita**). Además, cada cuadro tiene su propia "Página" dentro de la ficha.
+- **Enlaces**: escribe [[Título]] dentro de cualquier nota o página para enlazar con otra nota, un cuadro, una raíz o un espacio. Si no existe, el enlace sale en naranja y al pulsarlo se crea la nota. Debajo de cada página verás "Enlazado desde".
+- **Buscador**: Ctrl+K (o la lupa) busca en cuadros, pasos, notas, tareas, bandeja y citas.
+- **Árbol → Cronograma**: barras por fechas de los cuadros del espacio, con la línea de hoy.
+- **Árbol → Mapa**: todos los espacios, raíces, cuadros y notas como nodos; las líneas azules discontinuas son tus enlaces [[ ]]. Arrastra, acerca con la rueda, clic para abrir.
+- **Tareas repetidas**: en Ajustes. "Revisar facturas cada lunes" aparece sola en la pizarra del día que toca.
+- **Claude** puede crear notas, escribir la página de un cuadro y crear tareas repetidas.
