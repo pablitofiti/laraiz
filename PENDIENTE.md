@@ -7,7 +7,7 @@
 - Diseño G Bloques en todas las pantallas · fondo fijo con ficha/chat · ruta pulsable y flecha atrás en la ficha.
 
 ## 2.4 · publicada 2026-11-30
-- Fondo crema y tarjetas marfil · Revisión con secciones en tarjeta y filas más marcadas.
+- 2.4.1: fondo blanco y colores de bloque suavizados (crema/pastel) · Revisión con secciones en tarjeta y filas más marcadas.
 
 ## 2.5 (en recogida · última de la serie 2)
 - (vacío)

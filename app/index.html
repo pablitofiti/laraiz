@@ -15,8 +15,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 :root{
-  --papel:#f7f2e8; --blanco:#fffdf8; --tinta:#1a1814; --gris:#5b584f; --grisClaro:#73716b; --linea:#e3d9c6; --lineaFuerte:#cdbfa6; --suave:#efe7d8;
-  --acento:#e9a400; --acentoClaro:#fff1cc; --rojo:#d9342b; --rojoClaro:#fbe4e1; --verde:#0f9b63; --verdeClaro:#e1f5ec; --azul:#2458d6; --azulClaro:#e4ecff; --ocre:#f0742e; --ocreClaro:#fde6d6; --grisBloque:#6b6a66;
+  --papel:#ffffff; --blanco:#ffffff; --tinta:#1a1814; --gris:#5b584f; --grisClaro:#73716b; --linea:#e6e1d6; --lineaFuerte:#cfc8b8; --suave:#f4f1ea;
+  --acento:#e3b655; --acentoClaro:#fbf1d6; --rojo:#d9695a; --rojoClaro:#f9e6e2; --verde:#5aa882; --verdeClaro:#e6f3ec; --azul:#5b80d0; --azulClaro:#e7edfa; --ocre:#eb9a62; --ocreClaro:#fbe9da; --grisBloque:#8a877f;
   --radio:6px; --sombra:0 1px 2px rgba(28,27,24,.04), 0 8px 24px rgba(28,27,24,.06);
 }
 *{ box-sizing:border-box; }
@@ -198,7 +198,7 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
 .opciones select,.opciones input[type=date]{ flex:1; min-width:0; max-width:60%; font-size:12px; padding:3px 6px; }
 /* ---------- revisión ---------- */
 .rev{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
-.rev section{ background:#efe8d9; border:1px solid var(--linea); border-top:4px solid var(--tinta); border-radius:10px; padding:12px 14px 14px; }
+.rev section{ background:#f6f2e9; border:1px solid var(--linea); border-top:4px solid var(--tinta); border-radius:10px; padding:12px 14px 14px; }
 .rev section.s1{ border-top-color:var(--tinta); } .rev section.s2{ border-top-color:var(--verde); } .rev section.s3{ border-top-color:var(--rojo); } .rev section.s4{ border-top-color:var(--acento); } .rev section.s5{ border-top-color:var(--lineaFuerte); }
 .rev h2{ margin:0 0 8px; font-size:19px; font-weight:600; letter-spacing:-.01em; display:flex; justify-content:space-between; align-items:baseline; }
 .rev h2 small{ font-family:'IBM Plex Mono',monospace; font-weight:400; font-size:10px; color:var(--grisClaro); letter-spacing:.08em; text-transform:uppercase; }
@@ -286,7 +286,7 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
 .banner{ background:var(--acentoClaro); border-radius:var(--radio); padding:8px 12px; font-size:13px; display:flex; gap:10px; align-items:center; margin-bottom:12px; } .banner .btn{ margin-left:auto; }
 .tableroDia{ display:grid; grid-template-columns:4fr 3fr 3fr 2fr; gap:18px; align-items:start; }
 .tableroSem{ display:grid; grid-template-columns:250px repeat(7,minmax(0,1fr)); gap:10px; align-items:start; }
-.colAg{ display:flex; flex-direction:column; gap:7px; min-height:calc(100vh - 330px); border-radius:10px; padding:10px; min-width:0; background:#f1ebdf; border:1px solid var(--linea); }
+.colAg{ display:flex; flex-direction:column; gap:7px; min-height:calc(100vh - 330px); border-radius:10px; padding:10px; min-width:0; background:#faf8f3; border:1px solid var(--linea); }
 .colAg.manana{ --cc:var(--acento); } .colAg.tarde{ --cc:var(--ocre); } .colAg.hecho{ --cc:var(--verde); } .colAg.pool{ --cc:var(--grisBloque); }
 .colAg.pool{ background:var(--suave); padding:10px; }
 .colAg.finde{ background:#f6f5f2; } .colAg.sobre{ background:var(--acentoClaro); }
@@ -365,7 +365,7 @@ html.fijo,body.fijo{ overflow:hidden; height:100%; }
       <h1 id="titulo">La raíz</h1>
       <div class="lema" id="lema"></div>
     </div>
-    <a href="#" data-ir="ajustes" class="ajMovil" aria-label="Ajustes" title="Ajustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a><div class="der"><div><span class="pto" id="ptoDatos"></span><span id="txtDatos">sin datos</span></div><div id="txtActualizado">—</div><div id="txtVersion">v2.4</div></div>
+    <a href="#" data-ir="ajustes" class="ajMovil" aria-label="Ajustes" title="Ajustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a><div class="der"><div><span class="pto" id="ptoDatos"></span><span id="txtDatos">sin datos</span></div><div id="txtActualizado">—</div><div id="txtVersion">v2.4.1</div></div>
   </div>
   <div class="avisoGlobal" id="avisoGlobal"></div>
   <div class="nav" id="navTop">

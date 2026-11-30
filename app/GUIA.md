@@ -52,5 +52,5 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - **Fondo fijo**: mientras la ficha o el chat están abiertos, la página de detrás no se mueve.
 
 ## Novedades 2.4
-- **Crema**: el fondo pasa a un crema suave y las tarjetas a marfil, para que se distingan del fondo. Los bloques de color se mantienen.
+- **Colores crema**: fondo blanco, y los bloques de color (amarillo, rojo, azul, naranja, verde) pasan a tonos más suaves, tipo pastel cálido.
 - **Revisión**: cada sección va en una tarjeta crema más oscura con borde de color arriba, y las filas con borde más marcado.
