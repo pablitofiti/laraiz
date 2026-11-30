@@ -45,3 +45,8 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - **Ficha de cuadro** tipo Trello, centrada y grande (en el móvil, a pantalla completa). Pasos con casilla para marcar hecho, barra de progreso, título editable con doble clic en la cabecera, nuevo paso y notas con Enter, pasos ordenables arrastrando. Archivar, mover y eliminar están en el menú ···. Esc o clic fuera la cierra.
 - **Chat de Claude** rediseñado: empieza en limpio cada vez que abres la app, con cuatro arranques rápidos (planificar el día, procesar la bandeja, qué toca, revisión semanal). Respuestas sin caja, tus mensajes en gris, caja de escribir grande con clip y flecha. El modelo se elige en Ajustes.
 - **Pegar y arrastrar**: Ctrl+V pega una captura o imagen en el chat; también puedes soltar imágenes o PDF sobre el panel.
+
+## Novedades 2.3
+- **Diseño "Bloques"**: fondo blanco, las tres columnas de la portada (Importante, Vencido, Próximos 7 días) como bloques de color, fichas con cabecera de color, columnas de Hoy y Semana con cabecera de color y cada cuadro del árbol con una banda del color de su espacio.
+- **Ficha**: la ruta de arriba (espacio › raíz › cuadro) es pulsable y hay una flecha ← para subir un nivel.
+- **Fondo fijo**: mientras la ficha o el chat están abiertos, la página de detrás no se mueve.

@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v2.2";
+const VERSION = "v2.3";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -317,6 +317,7 @@ const ICONOS = {
   archivo:'<rect x="3" y="4" width="18" height="5"/><path d="M5 9v11h14V9M10 13h4"/>',
   ajustes:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
+const COLOR_FICHA = { hoy:"var(--acento)", semana:"var(--azul)", arbol:"var(--verde)", bandeja:"var(--ocre)", calendario:"var(--azul)", revision:"var(--verde)", archivo:"var(--grisBloque)", ajustes:"var(--grisBloque)" };
 function icono(k){ return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${ICONOS[k]||""}</svg>`; }
 function renderInicio(){
   const el = $("#portada"); const at = atencion(); const h = hoy();
@@ -339,7 +340,7 @@ function renderInicio(){
     { k:"ajustes", ir:"ajustes", dato: (localStorage.getItem(LS_RT) ? "Dropbox ✓" : "sin Dropbox") + " · " + (localStorage.getItem(LS_API) ? "Claude ✓" : "sin Claude") }
   ];
   el.innerHTML = `<div class="arriba">${col("imp","★ Importante",at.imp,"nada marcado")}${col("ven","Vencido",at.ven,"nada vencido")}${col("pro","Próximos 7 días",at.pro,"nada esta semana")}${renderCal(h.slice(0,7), "medio")}</div>
-    <div class="fichas">${fichas.map((f,i) => `<div class="ficha ${f.grande?'grande':''}" data-ir="${f.ir}"><div class="top">${icono(f.k)}<span class="num">${String(i+1).padStart(2,'0')}</span></div>${f.lista && f.lista.length ? `<div class="lista">${f.lista.map(x => `<div><i style="background:${x.c}"></i><span>${esc(x.t)}</span></div>`).join("")}</div>` : ''}<h3 data-ed="f_${f.k}">${esc(texto("f_"+f.k))}</h3><div class="dato">${esc(f.dato)}</div></div>`).join("")}</div>`;
+    <div class="fichas">${fichas.map((f,i) => `<div class="ficha ${f.grande?'grande':''}" data-ir="${f.ir}" style="--fc:${COLOR_FICHA[f.k]||'var(--tinta)'}"><div class="top">${icono(f.k)}<span class="nom">${esc(texto("f_"+f.k))}</span><span class="num">${String(i+1).padStart(2,'0')}</span></div>${f.lista && f.lista.length ? `<div class="lista">${f.lista.map(x => `<div><i style="background:${x.c}"></i><span>${esc(x.t)}</span></div>`).join("")}</div>` : ''}<h3 data-ed="f_${f.k}">${esc(texto("f_"+f.k))}</h3><div class="dato">${esc(f.dato)}</div></div>`).join("")}</div>`;
   const calEl = el.querySelector(".cal"); calEl.onclick = (e) => { const dd = e.target.closest("[data-dia]"); if(dd){ calDia = dd.dataset.dia; calMes = calDia.slice(0,7); ir("calendario"); abrirDia(calDia); return; } calMes = h.slice(0,7); ir("calendario"); };
   el.querySelectorAll("[data-abrirnodo]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrir(x.dataset.abrirnodo); });
   el.querySelectorAll("[data-abrirband]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrirBandeja(x.dataset.abrirband); });
@@ -452,9 +453,9 @@ function renderDia(f){
   const tot = planDe(f).length, hechas = (d.hecho||[]).filter(r => visibleRef(r, f)).length;
   let h = chipsEspacios(conteo) + `<div class="tableroDia">`;
   h += `<div class="colAg pool" data-drop="pool">${sinhora.length ? `<div class="cabCol"><b>Para este día</b><span>${sinhora.length} sin hora</span></div><div data-drop="${f}|sinhora" style="display:flex;flex-direction:column;gap:7px">${lista("sinhora")}</div><div style="height:10px"></div>` : ''}${poolHtml(enDia, true)}</div>`;
-  h += `<div class="colAg" data-drop="${f}|manana"><div class="cabCol"><b>Mañana</b><span>${(d.manana||[]).length}</span></div>${evM.map(evt).join("")}${lista("manana")}<button class="suelta" data-suelta="${f}|manana">+ tarea suelta</button><div class="huecoDrop">ARRASTRA AQUÍ</div></div>`;
-  h += `<div class="colAg" data-drop="${f}|tarde"><div class="cabCol"><b>Tarde</b><span>${(d.tarde||[]).length}</span></div>${evT.map(evt).join("")}${lista("tarde")}<button class="suelta" data-suelta="${f}|tarde">+ tarea suelta</button><div class="huecoDrop">ARRASTRA AQUÍ</div></div>`;
-  h += `<div class="colAg" data-drop="${f}|hecho"><div class="cabCol"><b>Hecho</b><span>${hechas}/${tot}</span></div>${lista("hecho")}<div class="huecoDrop">SUELTA LO TERMINADO</div></div>`;
+  h += `<div class="colAg manana" data-drop="${f}|manana"><div class="cabCol"><b>Mañana</b><span>${(d.manana||[]).length}</span></div>${evM.map(evt).join("")}${lista("manana")}<button class="suelta" data-suelta="${f}|manana">+ tarea suelta</button><div class="huecoDrop">ARRASTRA AQUÍ</div></div>`;
+  h += `<div class="colAg tarde" data-drop="${f}|tarde"><div class="cabCol"><b>Tarde</b><span>${(d.tarde||[]).length}</span></div>${evT.map(evt).join("")}${lista("tarde")}<button class="suelta" data-suelta="${f}|tarde">+ tarea suelta</button><div class="huecoDrop">ARRASTRA AQUÍ</div></div>`;
+  h += `<div class="colAg hecho" data-drop="${f}|hecho"><div class="cabCol"><b>Hecho</b><span>${hechas}/${tot}</span></div>${lista("hecho")}<div class="huecoDrop">SUELTA LO TERMINADO</div></div>`;
   return h + `</div>`;
 }
 function renderSemana(f){
@@ -549,7 +550,7 @@ function renderArbol(){
   const rs = raices(); if(!raizMovil || !rs.find(r => r.id === raizMovil)) raizMovil = rs[0] && rs[0].id;
   $("#pestanas").innerHTML = rs.map(r => `<button class="${r.id===raizMovil?'on':''}" data-raizm="${r.id}">${esc(r.titulo)}</button>`).join("");
   $("#pestanas").querySelectorAll("[data-raizm]").forEach(b => b.onclick = () => { raizMovil = b.dataset.raizm; renderArbol(); });
-  const arbol = $("#arbol"); let h = '<div class="tablero" id="tablero">';
+  const arbol = $("#arbol"); arbol.style.setProperty("--ce", colorEsp(espacioSel)); let h = '<div class="tablero" id="tablero">';
   for(const r of rs){ const cs = hijosVivos(r.id); const hechos = cs.filter(c=>c.estado==="hecho").length;
     h += `<section class="raiz ${r.id===raizMovil?'movilOn':''}" data-raiz="${r.id}"><h2 draggable="true" data-asa="${r.id}"><span class="asa" title="Arrastra para mover la columna">⋮⋮</span><span class="titulo-raiz" data-ren="${r.id}" title="Clic para renombrar">${esc(r.titulo)}</span><small>${hechos}/${cs.length}</small><button class="mas" data-menu="${r.id}" title="Menú">···</button></h2><div class="cuadros" data-lista="${r.id}">`;
     for(const c of cs){ const nh = hijosVivos(c.id);
@@ -601,13 +602,20 @@ function instalarArrastre(arbol){
 }
 
 /* ---------- panel de nodo ---------- */
-function abrirFicha(ruta, titulo){ $("#panel").classList.add("open"); $("#velo").classList.add("open"); $("#pRuta").textContent = ruta; const t = $("#pTitulo"); t.textContent = titulo; t.classList.remove("ed"); t.ondblclick = null; t.title = ""; $("#pMenu").innerHTML = ""; $("#pCuerpo").scrollTop = 0; }
+function fijarFondo(){ const on = $("#panel").classList.contains("open") || $("#chat").classList.contains("open"); document.documentElement.classList.toggle("fijo", on); document.body.classList.toggle("fijo", on); }
+function abrirFicha(ruta, titulo){ $("#panel").classList.add("open"); $("#velo").classList.add("open"); fijarFondo(); $("#pAtras").innerHTML = ""; $("#pRuta").textContent = ruta; const t = $("#pTitulo"); t.textContent = titulo; t.classList.remove("ed"); t.ondblclick = null; t.title = ""; $("#pMenu").innerHTML = ""; $("#pCuerpo").scrollTop = 0; }
 function abrir(id){ const n = nodo(id); if(!n) return; const e = espacioDe(id); if(e && e.id !== espacioSel && vista === "arbol") espacioSel = e.id; selId = id; abrirFicha("", n.titulo); renderPanel(); if(vista === "arbol") renderArbol(); }
-function cerrarPanel(){ selId = null; calDia = null; $("#panel").classList.remove("open"); $("#velo").classList.remove("open"); document.querySelectorAll(".menuRaiz").forEach(m => m.remove()); }
+function cerrarPanel(){ selId = null; calDia = null; $("#panel").classList.remove("open"); $("#velo").classList.remove("open"); fijarFondo(); document.querySelectorAll(".menuRaiz").forEach(m => m.remove()); }
 function renderPanel(){
   const n = nodo(selId); if(!n){ cerrarPanel(); return; }
   const e = espacioDe(n.id); const arch = archivadoEf(n); const hs = hijosVivos(n.id); const hechos = hs.filter(x => x.estado === "hecho").length;
-  $("#pRuta").textContent = (e && espacios().length > 1 ? e.nombre + " › " : "") + ruta(n.padre).join(" › ") || (e ? e.nombre : "");
+  // ruta pulsable: espacio › raíz › cuadro
+  const cadena = []; let q = n.padre ? nodo(n.padre) : null; while(q){ cadena.unshift(q); q = q.padre ? nodo(q.padre) : null; }
+  const pr = $("#pRuta"); pr.innerHTML = cadena.map(x => `<a data-go="${x.id}" title="${x.tipo === 'objetivo' ? 'Ir al árbol' : 'Abrir'}">${esc(x.tipo === "objetivo" ? ((e && e.nombre) || x.titulo) : x.titulo)}</a>`).join("<span>›</span>") || (e ? esc(e.nombre) : "");
+  pr.querySelectorAll("[data-go]").forEach(a => a.onclick = (ev) => { ev.stopPropagation(); const x = nodo(a.dataset.go); if(!x) return; if(x.tipo === "objetivo"){ cerrarPanel(); espacioSel = x.id; localStorage.setItem(LS_ESP, espacioSel); ir("arbol"); } else abrir(x.id); });
+  const padre = n.padre ? nodo(n.padre) : null; const pa = $("#pAtras");
+  pa.innerHTML = padre ? `<button class="atras" title="${padre.tipo === 'objetivo' ? 'Volver al árbol' : 'Volver a ' + esc(padre.titulo)}" aria-label="Atrás">←</button>` : "";
+  if(padre) pa.querySelector("button").onclick = () => { if(padre.tipo === "objetivo"){ cerrarPanel(); espacioSel = padre.id; localStorage.setItem(LS_ESP, espacioSel); ir("arbol"); } else abrir(padre.id); };
   const tit = $("#pTitulo"); tit.textContent = n.titulo; editable(tit, n.titulo, v => { if(v) editar(n.id, "titulo", v); });
   const pm = $("#pMenu"); pm.innerHTML = `<button class="mas" aria-label="Más" title="Más opciones">···</button>`;
   pm.querySelector(".mas").onclick = (ev) => { ev.stopPropagation(); document.querySelectorAll(".menuRaiz").forEach(m => m.remove());
@@ -850,8 +858,8 @@ function contextoRaiz(){
     tareas: datos.tareas.filter(t => !t.hecho).map(t => ({ id:t.id, titulo:t.titulo, espacio:t.espacio, importante:t.importante })),
     eventos: datos.eventos.filter(e => e.fecha >= sumar(h,-14) && e.fecha <= sumar(h,60)), agenda: ag, ultimaRevision: datos.ultimaRevision, revisiones: (datos.revisiones||[]).slice(0,3) });
 }
-function abrirChat(){ $("#chat").classList.add("open"); renderChat(); if(!localStorage.getItem(LS_API)) sysMsg("Falta la clave de API: ponla en Ajustes → Claude."); setTimeout(()=>$("#chatTxt").focus(), 100); }
-function cerrarChat(){ $("#chat").classList.remove("open"); }
+function abrirChat(){ $("#chat").classList.add("open"); fijarFondo(); renderChat(); if(!localStorage.getItem(LS_API)) sysMsg("Falta la clave de API: ponla en Ajustes → Claude."); setTimeout(()=>$("#chatTxt").focus(), 100); }
+function cerrarChat(){ $("#chat").classList.remove("open"); fijarFondo(); }
 function sysMsg(t){ const m = $("#msgs"); const d = document.createElement("div"); d.className = "msg sys"; d.textContent = t; m.appendChild(d); m.scrollTop = m.scrollHeight; }
 function renderChat(){
   const m = $("#msgs"); m.innerHTML = "";
