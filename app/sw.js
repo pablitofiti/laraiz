@@ -2,8 +2,8 @@
    - index.html: red primero (las actualizaciones aparecen solas)
    - resto (fuentes, iconos): caché primero
    - Dropbox: nunca se cachea */
-const CACHE = "tramo-v40";
-const SHELL = ["./", "./index.html", "./config.js", "./app.js", "./tramo.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CACHE = "tramo-v41";
+const SHELL = ["./", "./index.html", "./config.js", "./app.js", "./tramo.js", "./manifest.webmanifest", "./tramo-192.png", "./tramo-512.png", "./tramo-touch.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
