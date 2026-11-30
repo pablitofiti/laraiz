@@ -50,3 +50,7 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - **Diseño "Bloques"**: fondo blanco, las tres columnas de la portada (Importante, Vencido, Próximos 7 días) como bloques de color, fichas con cabecera de color, columnas de Hoy y Semana con cabecera de color y cada cuadro del árbol con una banda del color de su espacio.
 - **Ficha**: la ruta de arriba (espacio › raíz › cuadro) es pulsable y hay una flecha ← para subir un nivel.
 - **Fondo fijo**: mientras la ficha o el chat están abiertos, la página de detrás no se mueve.
+
+## Novedades 2.4
+- **Crema**: el fondo pasa a un crema suave y las tarjetas a marfil, para que se distingan del fondo. Los bloques de color se mantienen.
+- **Revisión**: cada sección va en una tarjeta crema más oscura con borde de color arriba, y las filas con borde más marcado.
