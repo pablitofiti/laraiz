@@ -64,3 +64,8 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - **Árbol → Mapa**: todos los espacios, raíces, cuadros y notas como nodos; las líneas azules discontinuas son tus enlaces [[ ]]. Arrastra, acerca con la rueda, clic para abrir.
 - **Tareas repetidas**: en Ajustes. "Revisar facturas cada lunes" aparece sola en la pizarra del día que toca.
 - **Claude** puede crear notas, escribir la página de un cuadro y crear tareas repetidas.
+
+## 3.0.2 · En paralelo
+- En el menú ··· de una raíz: "Poner en paralelo". Sus cuadros dejan de bloquearse y puedes tener varios activos a la vez. Sale el símbolo ∥ junto al contador. Para proyectos que avanzan por varios frentes.
+- En el menú ··· de la ficha de un cuadro: "Pasos en paralelo", para marcarlos en cualquier orden.
+- "Volver a cadena" recupera el modo uno tras otro para lo nuevo que añadas.

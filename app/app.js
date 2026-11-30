@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.0.1";
+const VERSION = "v3.0.2";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -73,10 +73,12 @@ const todasRaices = () => espacios().flatMap(e => raices(e.id));
 function activar(id){
   const n = nodo(id); if(!n) return false;
   if(n.estado === "bloqueado"){ toast("Está bloqueado: termina antes el anterior"); return false; }
+  const pp = n.padre ? nodo(n.padre) : null;
   const otro = hijosVivos(n.padre).find(h => h.estado === "activo" && h.id !== id);
-  if(otro && n.tipo !== "raiz"){ toast("Ya hay uno activo aquí: " + otro.titulo); return false; }
+  if(otro && n.tipo !== "raiz" && !(pp && pp.paralelo)){ toast("Ya hay uno activo aquí: " + otro.titulo); return false; }
   n.estado = "activo"; n.activado = hoy();
-  const ps = hijosVivos(id); if(ps.length && !ps.some(x => x.estado === "activo")){ const f = ps.find(x => x.estado !== "hecho"); if(f){ f.estado = "activo"; f.activado = hoy(); } }
+  const ps = hijosVivos(id); if(n.paralelo){ for(const x of ps) if(x.estado !== "hecho" && x.estado !== "activo"){ x.estado = "activo"; x.activado = hoy(); } }
+  else if(ps.length && !ps.some(x => x.estado === "activo")){ const f = ps.find(x => x.estado !== "hecho"); if(f){ f.estado = "activo"; f.activado = hoy(); } }
   const p = n.padre && nodo(n.padre); if(p && p.tipo !== "objetivo" && p.estado !== "activo" && p.estado !== "hecho") p.estado = "activo";
   return true;
 }
@@ -90,15 +92,21 @@ function marcarHecho(id, silencioso){
   if(sig){ sig.estado = (n.tipo === "paso") ? "activo" : "disponible"; if(sig.estado === "activo") sig.activado = hoy(); if(!silencioso) toast((sig.estado === "activo" ? "Siguiente paso: " : "Desbloqueado: ") + sig.titulo); }
   return true;
 }
+function ponerParalelo(id, on){
+  const n = nodo(id); if(!n) return;
+  if(on){ n.paralelo = true; for(const h of hijosVivos(id)) if(h.estado === "bloqueado" || (n.tipo !== "raiz" && n.estado === "activo" && h.estado === "disponible")){ h.estado = n.tipo !== "raiz" && n.estado === "activo" ? "activo" : "disponible"; if(h.estado === "activo") h.activado = hoy(); } }
+  else delete n.paralelo;
+}
 function reabrir(id){ const n=nodo(id); if(!n) return; n.estado="activo"; delete n.cerrado;
   // si al cerrarlo se desbloqueó el siguiente y aún no se ha tocado, vuelve a bloquearse (solo un activo por padre)
-  const hs = hijosVivos(n.padre); const i = hs.findIndex(h => h.id === id); const sig = hs[i+1];
+  const hs = hijosVivos(n.padre); const i = hs.findIndex(h => h.id === id); const sig = hs[i+1]; if((nodo(n.padre)||{}).paralelo) return;
   if(sig && sig.estado === (n.tipo === "paso" ? "activo" : "disponible") && !sig.tocado && !(sig.notas||[]).length && !hijosVivos(sig.id).some(h => h.estado === "hecho")) sig.estado = "bloqueado"; }
 function nuevoHijo(padreId, titulo, extra){
   const p = nodo(padreId); if(!p) return null; const hs = hijosVivos(padreId);
   const tipo = p.tipo === "raiz" ? "cuadro" : (p.tipo === "objetivo" ? "raiz" : "paso");
   let estado;
   if(tipo === "raiz") estado = "disponible";
+  else if(p.paralelo) estado = tipo === "paso" && p.estado === "activo" ? "activo" : "disponible";
   else if(hs.length === 0) estado = tipo === "paso" ? (p.estado === "activo" ? "activo" : "bloqueado") : "disponible";
   else estado = hs.every(h=>h.estado==="hecho") ? (tipo === "paso" && p.estado === "activo" ? "activo" : "disponible") : "bloqueado";
   const n = Object.assign({ id: idNuevo(padreId, titulo), padre: padreId, tipo, titulo, estado, orden: hijos(padreId).length + 1, creado: hoy() }, extra || {});
@@ -567,7 +575,7 @@ function renderArbol(){
   $("#pestanas").querySelectorAll("[data-raizm]").forEach(b => b.onclick = () => { raizMovil = b.dataset.raizm; renderArbol(); });
   const arbol = $("#arbol"); arbol.style.setProperty("--ce", colorEsp(espacioSel)); let h = '<div class="tablero" id="tablero">';
   for(const r of rs){ const cs = hijosVivos(r.id); const hechos = cs.filter(c=>c.estado==="hecho").length;
-    h += `<section class="raiz ${r.id===raizMovil?'movilOn':''}" data-raiz="${r.id}"><h2 draggable="true" data-asa="${r.id}"><span class="asa" title="Arrastra para mover la columna">⋮⋮</span><span class="titulo-raiz" data-ren="${r.id}" title="Clic para renombrar">${esc(r.titulo)}</span><small>${hechos}/${cs.length}</small><button class="mas" data-menu="${r.id}" title="Menú">···</button></h2><div class="cuadros" data-lista="${r.id}">`;
+    h += `<section class="raiz ${r.id===raizMovil?'movilOn':''}" data-raiz="${r.id}"><h2 draggable="true" data-asa="${r.id}"><span class="asa" title="Arrastra para mover la columna">⋮⋮</span><span class="titulo-raiz" data-ren="${r.id}" title="Clic para renombrar">${esc(r.titulo)}</span><small>${r.paralelo ? '<span title="En paralelo">∥ </span>' : ''}${hechos}/${cs.length}</small><button class="mas" data-menu="${r.id}" title="Menú">···</button></h2><div class="cuadros" data-lista="${r.id}">`;
     for(const c of cs){ const nh = hijosVivos(c.id);
       h += `<div class="cuadro ${c.estado} ${c.id===selId?'sel':''}" draggable="true" data-id="${c.id}"><div class="t">${c.importante?'<span style="color:#c9a227">★</span> ':''}${esc(c.titulo)}</div><div class="m">${c.plazo?('<span>▸ '+fechaCorta(c.plazo)+'</span>'):''}${c.estado==='activo'&&nh.length?('<span>'+nh.filter(x=>x.estado==='hecho').length+'/'+nh.length+' pasos</span>'):''}${c.estado==='disponible'?'<span>disponible</span>':''}</div>${c.notas&&c.notas.length?'<div class="hijos">✎'+c.notas.length+'</div>':''}</div>`; }
     h += `</div><button class="masCuadro" data-nuevo="${r.id}">+ cuadro</button></section>`; }
@@ -584,12 +592,13 @@ function renderArbol(){
 function menuRaiz(id, ancla){
   document.querySelectorAll(".menuRaiz").forEach(m => m.remove()); const r = nodo(id); const rs = raices(); const i = rs.findIndex(x => x.id === id);
   const m = document.createElement("div"); m.className = "menuRaiz";
-  m.innerHTML = `<button data-o="ren">Renombrar</button><button data-o="izq" ${i===0?'disabled':''}>◀ Mover a la izquierda</button><button data-o="der" ${i===rs.length-1?'disabled':''}>Mover a la derecha ▶</button>${espacios().length > 1 ? `<button data-o="esp">Llevar a otro espacio…</button>` : ''}<button data-o="arch">Archivar raíz</button><button data-o="del" class="rojo">Eliminar raíz…</button>`;
+  m.innerHTML = `<button data-o="ren">Renombrar</button><button data-o="izq" ${i===0?'disabled':''}>◀ Mover a la izquierda</button><button data-o="der" ${i===rs.length-1?'disabled':''}>Mover a la derecha ▶</button>${espacios().length > 1 ? `<button data-o="esp">Llevar a otro espacio…</button>` : ''}<button data-o="par">${r.paralelo ? "Volver a cadena (uno tras otro)" : "Poner en paralelo (varios a la vez)"}</button><button data-o="arch">Archivar raíz</button><button data-o="del" class="rojo">Eliminar raíz…</button>`;
   const rect = ancla.getBoundingClientRect(); m.style.left = Math.min(rect.left + window.scrollX, window.scrollX + window.innerWidth - 220) + "px"; m.style.top = (rect.bottom + window.scrollY + 4) + "px"; document.body.appendChild(m);
   m.querySelectorAll("button").forEach(b => b.onclick = () => { const o = b.dataset.o; m.remove(); const snap = foto();
     if(o==="ren"){ const t = prompt("Nuevo nombre", r.titulo); if(t && t.trim()) r.titulo = t.trim(); }
     if(o==="izq") mover(id, -1); if(o==="der") mover(id, 1);
     if(o==="esp"){ const otros = espacios().filter(e => e.id !== espacioSel); const n = prompt("¿A qué espacio la llevas?\n" + otros.map((e,k) => (k+1) + ". " + e.nombre).join("\n"), "1"); const e = otros[(+n||0) - 1]; if(!e) return; moverA(id, e.id, 999); guardar(); render(); toast("Llevada a " + e.nombre, snap); return; }
+    if(o==="par"){ ponerParalelo(id, !r.paralelo); guardar(); render(); toast(r.paralelo ? "En paralelo: puedes activar varios cuadros a la vez" : "En cadena: uno tras otro", snap); return; }
     if(o==="arch"){ archivar(id); guardar(); render(); toast("Raíz archivada · está en Archivo", snap); return; }
     if(o==="del"){ if(eliminar(id)){ guardar(); render(); toast("Raíz eliminada", snap); } return; }
     guardar(); render(); });
@@ -636,12 +645,13 @@ function renderPanel(){
   pm.querySelector(".mas").onclick = (ev) => { ev.stopPropagation(); document.querySelectorAll(".menuRaiz").forEach(m => m.remove());
     const m = document.createElement("div"); m.className = "menuRaiz";
     const padres = n.tipo === "cuadro" ? todasRaices().filter(r => r.id !== n.padre) : n.tipo === "paso" ? datos.nodos.filter(x => x.tipo === "cuadro" && vivo(x) && x.id !== n.padre) : [];
-    m.innerHTML = `${n.estado === "hecho" ? '<button data-o="reabrir">Reabrir</button>' : ''}${n.tipo !== "raiz" && !arch ? '<button data-o="hoy">→ Pasar a la pizarra de hoy</button>' : ''}${padres.length ? '<button data-o="mover">' + (n.tipo === "paso" ? "Mover a otro cuadro…" : "Mover a otra raíz…") + '</button>' : ''}${(n.tipo === "raiz" || n.tipo === "cuadro") ? (n.archivado ? '<button data-o="restaurar">Restaurar del archivo</button>' : '<button data-o="archivar">Archivar</button>') : ''}<button data-o="del" class="rojo">Eliminar…</button>`;
+    m.innerHTML = `${n.estado === "hecho" ? '<button data-o="reabrir">Reabrir</button>' : ''}${n.tipo === "raiz" || n.tipo === "cuadro" ? '<button data-o="par">' + (n.paralelo ? "Volver a cadena (uno tras otro)" : (n.tipo === "raiz" ? "Cuadros en paralelo" : "Pasos en paralelo")) + '</button>' : ''}${n.tipo !== "raiz" && !arch ? '<button data-o="hoy">→ Pasar a la pizarra de hoy</button>' : ''}${padres.length ? '<button data-o="mover">' + (n.tipo === "paso" ? "Mover a otro cuadro…" : "Mover a otra raíz…") + '</button>' : ''}${(n.tipo === "raiz" || n.tipo === "cuadro") ? (n.archivado ? '<button data-o="restaurar">Restaurar del archivo</button>' : '<button data-o="archivar">Archivar</button>') : ''}<button data-o="del" class="rojo">Eliminar…</button>`;
     const r = pm.getBoundingClientRect(); m.style.position = "fixed"; m.style.left = Math.max(8, r.right - 220) + "px"; m.style.top = (r.bottom + 4) + "px"; document.body.appendChild(m);
     m.querySelectorAll("button").forEach(b => b.onclick = () => { const o = b.dataset.o; m.remove(); const snap = foto();
       if(o === "reabrir"){ reabrir(n.id); guardar(); render(); }
       if(o === "hoy"){ agendar(hoy(), n.id, "sinhora"); guardar(); render(); toast("En la pizarra de hoy", snap); }
       if(o === "mover"){ const k = prompt("¿A cuál?\n" + padres.map((x,i) => (i+1) + ". " + (n.tipo === "paso" ? ruta(x.id).join(" › ") : x.titulo)).join("\n"), "1"); const d = padres[(+k||0)-1]; if(!d) return; moverA(n.id, d.id, 999); guardar(); render(); toast("Movido a " + d.titulo, snap); }
+      if(o === "par"){ ponerParalelo(n.id, !n.paralelo); guardar(); render(); toast(n.paralelo ? "En paralelo: sin bloqueos" : "En cadena: uno tras otro", snap); }
       if(o === "archivar"){ archivar(n.id); guardar(); render(); toast("Archivado · está en Archivo", snap); }
       if(o === "restaurar"){ restaurar(n.id); guardar(); render(); toast("Restaurado", snap); }
       if(o === "del"){ if(eliminar(n.id)){ guardar(); render(); toast("Eliminado", snap); } } });
@@ -868,7 +878,7 @@ CRITERIOS. Propón cambios solo cuando Pablo pida organizar, planificar, desglos
 PLANIFICAR UN DÍA: pocas cosas (4-6 en total), lo vencido e importante primero; respeta las citas fijas (antes de las 14:00 son de mañana); mezcla espacios con criterio; usa "agendar" con refs de lo que ya existe (pasos activos, cuadros, tareas, bandeja) y "tarea" solo para lo que no existe.
 PLANIFICAR UNA SEMANA: reparte de lunes a viernes con huecos libres, no llenes el fin de semana salvo que lo pida, usa franja "sinhora" si no hace falta concretar.`;
 function contextoRaiz(){
-  const n = datos.nodos.filter(x => vivo(x)).map(x => { const o = { id:x.id, padre:x.padre, tipo:x.tipo, titulo:x.titulo, estado:x.estado, orden:x.orden }; for(const k of ["hecho_cuando","inicio","plazo","importante","cerrado"]) if(x[k]!=null) o[k]=x[k]; if(x.pagina) o.pagina = x.pagina.slice(0, 600); if(x.notas&&x.notas.length) o.notas = x.notas.slice(0,3).map(z=>z.fecha+": "+z.texto); return o; });
+  const n = datos.nodos.filter(x => vivo(x)).map(x => { const o = { id:x.id, padre:x.padre, tipo:x.tipo, titulo:x.titulo, estado:x.estado, orden:x.orden }; for(const k of ["hecho_cuando","inicio","plazo","importante","cerrado"]) if(x[k]!=null) o[k]=x[k]; if(x.pagina) o.pagina = x.pagina.slice(0, 600); if(x.paralelo) o.paralelo = true; if(x.notas&&x.notas.length) o.notas = x.notas.slice(0,3).map(z=>z.fecha+": "+z.texto); return o; });
   const h = hoy(); const ag = {}; for(let i=-1;i<14;i++){ const f = sumar(h, i); const d = datos.agenda[f]; if(d) ag[f] = { manana:d.manana||[], tarde:d.tarde||[], sinhora:d.sinhora||[], hecho:d.hecho||[] }; }
   return JSON.stringify({ hoy: h, dia_semana: DIAS[dow(h)], espacios: espacios().map(e => ({ id:e.id, nombre:e.nombre })), nodos: n,
     bandeja: datos.bandeja.filter(b => b.estado !== "archivado").map(b => ({ id:b.id, fecha:b.fecha, texto:b.texto, estado:b.estado, importante:b.importante })),

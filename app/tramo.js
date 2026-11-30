@@ -265,12 +265,14 @@ function contextoNotas(){ return (datos.paginas||[]).map(p => ({ id:p.id, titulo
 function describirExtra(o){
   if(o.op === "crear_nota") return "Crear nota «" + o.titulo + "»";
   if(o.op === "escribir_pagina"){ const n = nodo(o.id) || pagina(o.id); return "Escribir la página de «" + (n ? n.titulo : o.id) + "»"; }
+  if(o.op === "paralelo"){ const n = nodo(o.id); return (o.valor === false ? "Poner en cadena " : "Poner en paralelo ") + "«" + (n ? n.titulo : o.id) + "»"; }
   if(o.op === "repetir") return "Tarea repetida «" + o.titulo + "» · " + textoRep({ tipo:o.frecuencia, dias:(o.dias||[]).map(d => d - 1), diaMes:o.dia_mes });
   return null;
 }
 function aplicarExtra(o, res, nuevos){
   if(o.op === "crear_nota"){ if(!o.titulo) return false; const p = nuevaPagina(o.titulo, o.texto || "", espacio(res(o.espacio)) ? res(o.espacio) : null); nuevos["nuevo:" + o.titulo] = "nota:" + p.id; return true; }
   if(o.op === "escribir_pagina"){ const id = res(o.id); const n = nodo(id); if(n){ n.pagina = o.texto || ""; n.tocado = hoy(); return true; } const p = pagina(String(id).replace(/^nota:/, "")); if(p){ p.texto = o.texto || ""; p.tocado = ahora(); return true; } return false; }
+  if(o.op === "paralelo"){ const id = res(o.id); if(!nodo(id)) return false; ponerParalelo(id, o.valor !== false); return true; }
   if(o.op === "repetir"){ if(!o.titulo) return false; nuevaRepetida({ titulo:o.titulo, tipo:o.frecuencia, dias:(o.dias||[]).map(d => d - 1), diaMes:o.dia_mes, franja:o.franja, espacio:res(o.espacio) }); return true; }
   return false;
 }
@@ -283,4 +285,5 @@ Operaciones nuevas:
 - {"op":"crear_nota","titulo":"...","texto":"<Markdown, puede llevar [[enlaces]]>"}
 - {"op":"escribir_pagina","id":"<id de nodo o de nota>","texto":"<Markdown completo, sustituye al anterior>"}
 - {"op":"repetir","titulo":"...","frecuencia":"diaria|laborables|semanal|mensual","dias":[1-7 con 1=lunes, solo semanal],"dia_mes":1-31,"franja":"manana|tarde|sinhora","espacio":"<id>"}
+- {"op":"paralelo","id":"<id de raíz o cuadro>","valor":true}  (los nodos con "paralelo":true no bloquean a sus hijos: varios cuadros o pasos pueden estar activos a la vez. Úsalo en raíces que son proyectos que avanzan por varios frentes; deja en cadena lo que tiene orden, como un curso.)
 Cuando Pablo te pase apuntes, un temario o un acta, guarda el contenido como nota o como página del cuadro correspondiente, bien estructurado y enlazado, además de crear los cuadros y pasos que toquen.`;
