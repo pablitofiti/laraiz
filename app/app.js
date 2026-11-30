@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.0.2";
+const VERSION = "v3.0.3";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -664,7 +664,7 @@ function renderPanel(){
   main += `</div>`;
   if(n.estado === "activo" || n.tipo === "raiz" || hs.length) main += `<div class="acciones" style="margin-top:8px"><input id="nuevoPaso" placeholder="${n.tipo==='raiz'?'Nuevo cuadro… (Enter)':'Nuevo paso… (Enter)'}" style="flex:1" /><button class="btn" data-a="nuevoPaso">+</button></div>`; else main += `<div class="aviso" style="margin-top:6px">Actívalo para desglosarlo en pasos.</div>`;
   main += `</div>`;
-  main += `<div><div class="cabPasos"><h4>Notas</h4><span>${(n.notas||[]).length}</span></div><textarea class="notaIn" id="nuevaNota" placeholder="Apunta algo y pulsa Enter (Mayús+Enter para salto de línea)" style="margin-top:8px"></textarea><div class="lista" style="margin-top:8px">${(n.notas||[]).map(x => `<div class="nota"><div class="f">${x.fecha}</div>${mdInline(x.texto)}</div>`).join("")}</div></div>`;
+  main += `<div><div class="cabPasos"><h4>Notas</h4><span>${(n.notas||[]).length}</span></div><textarea class="notaIn" id="nuevaNota" placeholder="Apunta algo y pulsa Enter (Mayús+Enter para salto de línea)" style="margin-top:8px"></textarea><div class="lista" style="margin-top:8px">${(n.notas||[]).map((x,i) => `<div class="nota" data-ni="${i}"><div class="f">${x.fecha}${x.editada ? " · editada" : ""}<span class="nAcc"><button data-nedit="${i}" title="Editar">✎</button><button data-ndel="${i}" title="Borrar">✕</button></span></div><div class="nTx">${mdInline(x.texto)}</div></div>`).join("")}</div></div>`;
   main = main.replace('<div><div class="cabPasos"><h4>Notas</h4>', paginaFichaHtml(n) + '<div><div class="cabPasos"><h4>Notas rápidas</h4>');
   let lado = `<div class="bloque">`;
   if(n.estado === "disponible") lado += `<button class="btn act" data-a="activar">Activar</button>`;
@@ -676,6 +676,10 @@ function renderPanel(){
   lado += `<div class="bloque"><div class="campo"><label class="etq">Plazo</label><input data-e="plazo" type="date" value="${n.plazo||''}" /></div><div class="campo"><label class="etq">Inicio</label><input data-e="inicio" type="date" value="${n.inicio||''}" /></div><div class="campo"><label class="etq">Hecho cuando…</label><input data-e="hecho_cuando" value="${esc(n.hecho_cuando||'')}" placeholder="Criterio verificable" /></div></div>`;
   h += `<div class="fichaGrid"><div class="principal">${main}</div><div class="lado">${lado}</div></div>`;
   const c = $("#pCuerpo"); c.innerHTML = h; instalarPaginaFicha(n, c);
+  c.querySelectorAll("[data-ndel]").forEach(b => b.onclick = (ev) => { ev.stopPropagation(); const snap = foto(); n.notas.splice(+b.dataset.ndel, 1); guardar(); render(); toast("Nota borrada", snap); });
+  c.querySelectorAll("[data-nedit]").forEach(b => b.onclick = (ev) => { ev.stopPropagation(); const i = +b.dataset.nedit; const caja = c.querySelector(`.nota[data-ni="${i}"] .nTx`); const ta = document.createElement("textarea"); ta.className = "notaIn"; ta.value = n.notas[i].texto; ta.style.minHeight = "60px"; caja.replaceWith(ta); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    let fin = false; const ok = () => { if(fin) return; fin = true; const v = ta.value.trim(); if(v && v !== n.notas[i].texto){ n.notas[i].texto = v; n.notas[i].editada = hoy(); guardar(); } render(); };
+    ta.onblur = ok; ta.onkeydown = (e2) => { if(e2.key === "Enter" && !e2.shiftKey){ e2.preventDefault(); ok(); } if(e2.key === "Escape"){ e2.stopPropagation(); fin = true; render(); } }; });
   c.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { const a = b.dataset.a; const snap = foto();
     if(a==="imp") toggleImportante(n.id, false); if(a==="activar") activar(n.id); if(a==="hecho") marcarHecho(n.id); if(a==="reabrir") reabrir(n.id);
     if(a==="restaurar"){ restaurar(n.id); toast("Restaurado"); }

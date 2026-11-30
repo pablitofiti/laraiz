@@ -69,3 +69,6 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - En el menú ··· de una raíz: "Poner en paralelo". Sus cuadros dejan de bloquearse y puedes tener varios activos a la vez. Sale el símbolo ∥ junto al contador. Para proyectos que avanzan por varios frentes.
 - En el menú ··· de la ficha de un cuadro: "Pasos en paralelo", para marcarlos en cualquier orden.
 - "Volver a cadena" recupera el modo uno tras otro para lo nuevo que añadas.
+
+## 3.0.3 · Notas rápidas editables
+- Cada nota rápida de un cuadro tiene ✎ para editarla (Enter guarda, Esc cancela) y ✕ para borrarla, con Deshacer.
