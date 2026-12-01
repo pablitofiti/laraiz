@@ -360,21 +360,31 @@ function parsePlazo(v){
 function validaF(y, m, d){ const x = new Date(y, m - 1, d, 12); return (x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d) ? fechaStr(x) : null; }
 /* «entregar planos >sábado» → título limpio + plazo */
 function sacarPlazo(texto){ let plazo = null; const limpio = String(texto||"").replace(/(^|\s)>\s?([\p{L}\d\/.-]{1,12})(?=\s|$)/u, (mm, a, b) => { const f = parsePlazo(b); if(!f) return mm; plazo = f; return a; }).replace(/\s{2,}/g, " ").trim(); return { texto: limpio, plazo }; }
+/* tareas pendientes de dentro de una matriz y cuántas siguen sin día */
+function sinPlanificar(n){ const hojas = descendientes(n.id).filter(x => vivo(x) && x.estado !== "hecho" && !hijosVivos(x.id).some(h => h.estado !== "hecho")); const h = hoy(); return { tot: hojas.length, sin: hojas.filter(x => !agendadoEn(x.id, h)).length }; }
+/* un límite solo avisa si queda algo sin colocar: una matriz, si le faltan tareas por planificar; una tarea, si no está puesta en ningún día */
+let _clCache = null;
 function conLimite(){
-  const out = [];
-  for(const n of datos.nodos) if((n.tipo === "paso" || n.tipo === "cuadro") && n.plazo && n.estado !== "hecho" && vivo(n)) out.push({ ref: n.id, plazo: n.plazo, ini: n.inicio || "" });
-  for(const t of datos.tareas) if(t.plazo && !t.hecho) out.push({ ref: "tarea:" + t.id, plazo: t.plazo, ini: "" });
-  return out.sort((a,b) => a.plazo.localeCompare(b.plazo) || a.ref.localeCompare(b.ref));
+  if(_clCache) return _clCache; const out = []; const h = hoy();
+  for(const n of datos.nodos){ if(!((n.tipo === "paso" || n.tipo === "cuadro") && n.plazo && n.estado !== "hecho" && vivo(n))) continue;
+    const sp = sinPlanificar(n); if(sp.tot){ if(!sp.sin) continue; out.push({ ref: n.id, plazo: n.plazo, ini: n.inicio || "", sin: sp.sin }); } else { if(agendadoEn(n.id, h)) continue; out.push({ ref: n.id, plazo: n.plazo, ini: n.inicio || "" }); } }
+  for(const t of datos.tareas) if(t.plazo && !t.hecho && !agendadoEn("tarea:" + t.id, h)) out.push({ ref: "tarea:" + t.id, plazo: t.plazo, ini: "" });
+  out.sort((a,b) => a.plazo.localeCompare(b.plazo) || a.ref.localeCompare(b.ref)); _clCache = out; setTimeout(() => { _clCache = null; }, 0); return out;
 }
-/* qué tareas con límite se ven el día g: cada día de la semana previa al límite (o desde su «inicio» si lo tiene); vencidas, hoy */
+function sinDe(ref){ const x = conLimite().find(y => y.ref === ref); return x && x.sin ? x.sin : 0; }
+/* qué límites se avisan el día g: cada día de la semana previa al límite (o desde su «inicio»); vencidos, hoy */
 function limitesDe(g){
   const h = hoy(); if(g < h) return [];
-  return conLimite().filter(x => { const k = dondeEsta(x.ref, g); if(k && !(diaLeer(g).movido||{})[x.ref]) return false; if(!visibleRef(x.ref, g)) return false;
-    if(x.plazo < h) return g === h; return g <= x.plazo && g >= (x.ini || sumar(x.plazo, -6)); }).map(x => x.ref);
+  return conLimite().filter(x => { if(!visibleRef(x.ref, g)) return false; if(x.plazo < h) return g === h; return g <= x.plazo && g >= (x.ini || sumar(x.plazo, -6)); }).map(x => x.ref);
 }
+/* el límite que manda sobre una tarea: el suyo o el de la matriz más cercana */
+function limiteHeredado(ref){ let n = nodo(ref); if(!n || n.plazo) return null; n = n.padre ? nodo(n.padre) : null; while(n && (n.tipo === "paso" || n.tipo === "cuadro")){ if(n.plazo) return n.estado === "hecho" ? null : n.plazo; n = n.padre ? nodo(n.padre) : null; } return null; }
+function limHeredTxt(ref, f){ const p = limiteHeredado(ref); if(!p) return ""; return ` · <span class="${f && f > p ? 'rojo' : ''}" title="Límite de la tarea matriz">límite ${DCORTO[dow(p)]} ${aFecha(p).getDate()}</span>`; }
 function textoLimite(p){ const n = Math.round((aFecha(p) - aFecha(hoy())) / 864e5); if(n < 0) return "venció hace " + (-n) + (n === -1 ? " día" : " días"); if(n === 0) return "vence hoy"; if(n === 1) return "vence mañana"; return (n < 7 ? DIAS[dow(p)] : fechaCorta(p)) + " · quedan " + n + " días"; }
-function tiraLimite(ref){ const i = refInfo(ref); if(!i) return ""; const venc = i.plazo < hoy();
-  return `<div class="pos tira lim ${venc ? 'venc' : ''}" draggable="true" data-ref="${esc(ref)}" data-desde="pool" style="--c:${i.c || colorEsp(i.esp)}" title="${esc((i.rutaTxt ? i.rutaTxt + " › " : "") + i.titulo)} · ${textoLimite(i.plazo)}">${venc ? '⚠ ' : ''}${esc(i.titulo)}<small>${venc ? 'vencida' : '→ ' + DCORTO[dow(i.plazo)] + ' ' + aFecha(i.plazo).getDate()}</small></div>`; }
+function nombreLimite(ref){ const i = refInfo(ref); const n = nodo(ref); return (n && n.tipo === "paso" && i.proy ? i.proy + " › " : "") + i.titulo; }
+function tiraLimite(ref){ const i = refInfo(ref); if(!i) return ""; const venc = i.plazo < hoy(); const sin = sinDe(ref);
+  return `<div class="pos tira lim ${venc ? 'venc' : ''}" draggable="true" data-ref="${esc(ref)}" data-desde="pool" style="--c:${i.c || colorEsp(i.esp)}" title="${esc((i.rutaTxt ? i.rutaTxt + " › " : "") + i.titulo)} · ${textoLimite(i.plazo)}${sin ? " · " + sin + " sin planificar" : ""}"><span class="ln">${venc ? '⚠ ' : ''}${esc(nombreLimite(ref))}</span><small>${venc ? 'vencida' : (i.plazo === hoy() ? 'hoy' : '→ ' + DCORTO[dow(i.plazo)] + ' ' + aFecha(i.plazo).getDate())}${sin ? ' · ' + sin + ' sin plan.' : ''}</small></div>`; }
+function zonaLimites(g){ const ls = limitesDe(g); return ls.length ? `<div class="limZona"><div class="lz">⚑ Límites</div>${ls.map(tiraLimite).join("")}</div>` : ""; }
 /* sin sugerencias del navegador en los campos de escritura */
 document.addEventListener("focusin", (e) => { const t = e.target; if(t && t.matches && t.matches("input:not([type=date]):not([type=password]):not([type=checkbox]):not([type=color]):not([type=file]), textarea") && t.getAttribute("autocomplete") !== "off") t.setAttribute("autocomplete", "off"); }, true);
 
@@ -428,7 +438,7 @@ function horarioHtml(f, evs){
     if(x.ev){ g += `<div class="blk ev" data-evento="${x.ev.fecha}" style="${pos}"><div class="bh">${x.ev.hora}</div><div class="bt">${esc(x.ev.texto)}</div></div>`; continue; }
     if(x.blo){ const a = actividad(x.blo.act) || { nombre: "Actividad", color: "#8a877f" }; g += `<div class="blk act ${corto ? 'corto' : ''}" data-blo="${x.blo.id}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${a.color}" title="${esc(a.nombre)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${esc(a.nombre)}</div><i class="rz" title="Estira para dar más o menos tiempo"></i></div>`; continue; }
     const i = refInfo(x.r); if(!i) continue;
-    g += `<div class="pos blk ${x.k === 'hecho' ? 'hecho' : ''} ${corto ? 'corto' : ''}" draggable="true" data-ref="${esc(x.r)}" data-desde="${f}|${x.k}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><button class="chk ${x.k === 'hecho' ? 'on' : ''}" data-hchk="${esc(x.r)}" data-f="${f}" title="${x.k === 'hecho' ? 'Desmarcar' : 'Marcar hecha'}" aria-label="Hecha">✓</button><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${i.importante ? '★ ' : ''}${esc(i.titulo)}</div>${corto ? '' : `<div class="bm">${esc(i.proy || i.meta || "")}</div>`}${x.k === 'hecho' ? '' : '<i class="rz" title="Estira para dar más o menos tiempo"></i>'}</div>`;
+    g += `<div class="pos blk ${x.k === 'hecho' ? 'hecho' : ''} ${corto ? 'corto' : ''}" draggable="true" data-ref="${esc(x.r)}" data-desde="${f}|${x.k}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><button class="chk ${x.k === 'hecho' ? 'on' : ''}" data-hchk="${esc(x.r)}" data-f="${f}" title="${x.k === 'hecho' ? 'Desmarcar' : 'Marcar hecha'}" aria-label="Hecha">✓</button><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${i.importante ? '★ ' : ''}${esc(i.titulo)}</div>${corto ? '' : `<div class="bm">${esc(i.proy || i.meta || "")}${limHeredTxt(x.r, f)}</div>`}${x.k === 'hecho' ? '' : '<i class="rz" title="Estira para dar más o menos tiempo"></i>'}</div>`;
   }
   if(f === hoy()){ const n = new Date(); const m = n.getHours() * 60 + n.getMinutes(); if(m >= base && m <= fin) g += `<div class="hAhora" style="top:${Y(m)}px"></div>`; }
   return `<div class="colAg horario"><div class="cabCol"><b>Horario</b><span>${plan || planAct ? [plan ? durTxt(plan) + " de tareas" : "", planAct ? durTxt(planAct) + " de actividades" : ""].filter(Boolean).join(" · ") : "arrastra aquí una tarea"}</span></div>${sinHoraEv.map(evt).join("")}<div class="hBot"><button class="suelta" data-suelta="${f}|sinhora">+ tarea suelta</button><button class="suelta" id="bMasAct">+ actividad</button><span>o doble toque en una hora</span></div><div class="hGrid" id="hGrid" data-f="${f}" style="height:${Y(fin) + 14}px">${g}<div class="hGuia" id="hGuia"></div></div></div>`;

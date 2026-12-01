@@ -172,3 +172,10 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 ### Novedades 3.5.3
 
 - **Semana ordenada por hora.** En cada día, citas, actividades y tareas salen en un solo orden, de la más temprana a la más tarde. Debajo van las tareas sin hora y, al final, las barras de fecha límite.
+
+
+### Novedades 3.5.4
+
+- **Zona «⚑ Límites» arriba de cada día** (Semana, Día y Mes), separada del horario.
+- **Un límite solo avisa si queda algo sin colocar.** Una tarea matriz con fecha límite sale ahí solo si le quedan tareas sin planificar, con su proyecto delante y el número: «Centro de Pádel › Inicial · 2 sin plan.». Si todas sus tareas pendientes están ya puestas en algún día, no sale. Una tarea con límite que ya has puesto en un día tampoco sale.
+- **El límite, a la vista en cada tarea.** Las tareas de una matriz con fecha muestran «límite mi 2» en su tarjeta; sale en rojo si la has puesto en un día posterior a ese límite.

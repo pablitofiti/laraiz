@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.5.3";
+const VERSION = "v3.5.4";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -474,8 +474,8 @@ function subpasosHtml(ref){
 function posit(ref, desde, extra){
   const i = refInfo(ref); if(!i) return ""; extra = extra || {};
   const dia = (g) => DCORTO[dow(g)] + " " + aFecha(g).getDate();
-  const etq = extra.limite ? `<span class="${i.plazo < hoy() ? 'rojo' : ''}">${textoLimite(i.plazo)}</span>` : extra.viene ? `<span class="rojo">${vieneTxt(extra.viene)}</span>` : (desde !== "pool" && !extra.movido && horaDe(desde.split("|")[0], ref)) ? `<span class="hh">${rangoTxt(horaDe(desde.split("|")[0], ref))}</span>` : extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
-  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp && desde !== "pool"?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${i.c || colorEsp(i.esp)}">${extra.chk ? `<button class="chk ${i.hecho ? 'on' : ''}" data-hchk="${esc(ref)}" data-f="${extra.chk}" title="${i.hecho ? 'Desmarcar' : 'Marcar hecha'}" aria-label="Hecha">✓</button>` : ''}<div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${desde === "pool" && i.rutaTxt ? esc(i.rutaTxt) : (i.proy ? `<b class="prj">${esc(i.proy)}</b>` + (i.meta && i.meta !== i.proy ? " › " + esc(i.meta) : "") : esc(i.meta))}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp && desde !== "pool"?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
+  const etq = extra.limite ? `<span class="${i.plazo < hoy() ? 'rojo' : ''}">${textoLimite(i.plazo)}${sinDe(ref) ? " · " + sinDe(ref) + " sin planificar" : ""}</span>` : extra.viene ? `<span class="rojo">${vieneTxt(extra.viene)}</span>` : (desde !== "pool" && !extra.movido && horaDe(desde.split("|")[0], ref)) ? `<span class="hh">${rangoTxt(horaDe(desde.split("|")[0], ref))}</span>` : extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
+  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp && desde !== "pool"?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${i.c || colorEsp(i.esp)}">${extra.chk ? `<button class="chk ${i.hecho ? 'on' : ''}" data-hchk="${esc(ref)}" data-f="${extra.chk}" title="${i.hecho ? 'Desmarcar' : 'Marcar hecha'}" aria-label="Hecha">✓</button>` : ''}<div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${desde === "pool" && i.rutaTxt ? esc(i.rutaTxt) : (i.proy ? `<b class="prj">${esc(i.proy)}</b>` + (i.meta && i.meta !== i.proy ? " › " + esc(i.meta) : "") : esc(i.meta))}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp && desde !== "pool"?' · disponible':''}${desde !== "pool" && i.tipo === "nodo" ? limHeredTxt(ref, desde.split("|")[0]) : ''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
 }
 function evt(e){ return `<div class="evt" data-evento="${e.fecha}">${e.hora?'<b>'+e.hora+'</b>':'<b>·</b>'}${esc(e.texto)}</div>`; }
 function poolHtml(excluir, conOtroDia){
@@ -524,7 +524,7 @@ function renderDia(f){
   const tot = planDe(f).length, hechas = (d.hecho||[]).filter(r => visibleRef(r, f)).length;
   const lims = limitesDe(f); for(const r of conLimite()) enDia.add(r.ref);
   let h = chipsEspacios(conteo);
-  if(lims.length) h += `<div class="limBand"><div class="cabCol"><b>Con fecha límite</b><span>${lims.length}</span></div><div class="limFila">${lims.map(r => posit(r, "pool", { limite:true })).join("")}</div></div>`;
+  if(lims.length) h += `<div class="limBand"><div class="cabCol"><b>⚑ Límites</b><span>${lims.length}</span></div><div class="limFila">${lims.map(r => posit(r, "pool", { limite:true })).join("")}</div></div>`;
   h += `<div class="tableroDia">`;
   h += `<div class="colAg pool" data-drop="pool">${sinH.length ? `<div class="cabCol"><b>Para este día</b><span>${hechas}/${tot} hechas</span></div><div data-drop="${f}|sinhora" style="display:flex;flex-direction:column;gap:7px">${sinH.map(x => posit(x.r, f + "|" + x.k, { movido: (d.movido||{})[x.r], franja: x.k === "sinhora" || x.k === "hecho" ? null : x.k, chk: (d.movido||{})[x.r] ? null : f, viene: x.k !== "hecho" ? (d.arrastre||{})[x.r] : null })).join("")}</div><div style="height:10px"></div>` : ''}${poolHtml(enDia, true)}</div>`;
   h += horarioHtml(f, evs);
@@ -545,8 +545,8 @@ function renderSemana(f){
     for(const x of items){ const i = refInfo(x.r); const e = i.esp || "_"; porEsp[e] = porEsp[e] || [0,0]; porEsp[e][0]++; if(x.k === "hecho") porEsp[e][1]++; }
     // todo en un solo orden, de antes a más tarde: citas, actividades y tareas con hora; después lo que no tiene hora
     const mEv = (e) => { if(!e.hora) return -1; const [a, b] = e.hora.split(":"); return (+a) * 60 + (+b || 0); };
-    const lin = eventosDe(g).map(e => ({ t: mEv(e), h: evt(e) })).concat(bloquesDe(g).map(b => ({ t: b.ini, h: tiraActividad(b) })), items.map(x => ({ t: rk(x), h: (x => posit(x.r, g + "|" + x.k, { franja: x.k === "hecho" ? null : x.k, movido: (d.movido||{})[x.r] }))(x) })), limitesDe(g).map(r => ({ t: 2500, h: tiraLimite(r) })));
-    const cuerpo = lin.map((x, n) => ({ x, n })).sort((a, b) => a.x.t - b.x.t || a.n - b.n).map(o => o.x.h).join("");
+    const lin = eventosDe(g).map(e => ({ t: mEv(e), h: evt(e) })).concat(bloquesDe(g).map(b => ({ t: b.ini, h: tiraActividad(b) })), items.map(x => ({ t: rk(x), h: (x => posit(x.r, g + "|" + x.k, { franja: x.k === "hecho" ? null : x.k, movido: (d.movido||{})[x.r] }))(x) })));
+    const cuerpo = zonaLimites(g) + lin.map((x, n) => ({ x, n })).sort((a, b) => a.x.t - b.x.t || a.n - b.n).map(o => o.x.h).join("");
     h += `<div class="colAg ${finde?'finde':''}" data-drop="${g}|sinhora"><div class="cabCol ${esHoy?'hoy':(pasado?'dim':'')}" data-semdia="${g}" style="cursor:pointer" title="Abrir la pizarra de este día"><b><span class="mono" style="font-size:10px;font-weight:400;color:var(--grisClaro);margin-right:4px">${DCORTO[dow(g)].toUpperCase()}</span><span class="dnum">${aFecha(g).getDate()}</span></b><span>${items.length ? hechas + '/' + items.length : ''}</span></div>${cuerpo || '<div class="huecoDrop">LIBRE</div>'}</div>`;
   }
   h += `</div><div class="resumenSem"><span style="color:var(--tinta)">SEMANA ${semanaISO(f)} · ${totH} de ${totT} hechas</span>${espacios().filter(e => porEsp[e.id]).map(e => `<span><i style="background:${e.color}"></i>${esc(e.nombre)} ${porEsp[e.id][1]}/${porEsp[e.id][0]}</span>`).join("")}<span style="margin-left:auto">toca una tarea para elegir mañana o tarde · clic en un día para abrir su pizarra</span></div>`;
@@ -559,10 +559,10 @@ function renderMes(f){
   for(let i=0;i<42;i++){ const g = sumar(ini, i); const dd = aFecha(g); if(i >= 35 && dd.getMonth() !== m) break; const fuera = dd.getMonth() !== m;
     const d = diaLeer(g); const p = planDe(g).filter(x => visibleRef(x.ref, g)); const hechas = p.filter(x => x.franja === "hecho"); if(!fuera){ totT += p.length; totH += hechas.length; }
     const lims = limitesDe(g);
-    const tiras = lims.map(tiraLimite).concat(p.map(x => { const inf = refInfo(x.ref); const mov = (d.movido||{})[x.ref];
+    const tiras = [].concat(p.map(x => { const inf = refInfo(x.ref); const mov = (d.movido||{})[x.ref];
       return `<div class="pos tira ${x.franja === 'hecho' ? 'hecho' : ''} ${mov ? 'movido' : ''}" draggable="true" data-ref="${esc(x.ref)}" data-desde="${g}|${x.franja}" style="--c:${inf.c || colorEsp(inf.esp)}" title="${esc(inf.titulo)}">${inf.importante ? '★ ' : ''}${esc(inf.titulo)}</div>`; }));
     const evs = eventosDe(g).map(e => `<div class="tira ev" title="${esc(e.texto)}">${e.hora ? e.hora + ' ' : ''}${esc(e.texto)}</div>`);
-    const todo = evs.concat(bloquesDe(g).map(tiraActividad), tiras); const resto = todo.length - MAX;
+    const todo = lims.map(tiraLimite).concat(evs, bloquesDe(g).map(tiraActividad), tiras); const resto = todo.length - MAX;
     h += `<div class="d ${fuera?'fuera':''} ${g===h0?'hoy':''} ${g<h0?'pasado':''}" data-mesdia="${g}" data-drop="${g}|sinhora"><div class="nFila"><span class="n">${dd.getDate()}</span>${p.length ? `<span class="r">${hechas.length}/${p.length}</span>` : ''}</div>${todo.slice(0, resto > 0 ? MAX - 1 : MAX).join("")}${resto > 0 ? `<span class="mas">+${resto + 1} más</span>` : ''}</div>`; }
   h += `</div><div class="resumenSem"><span style="color:var(--tinta)">${MESES[m].toUpperCase()} ${y} · ${totH} de ${totT} hechas</span><span>el color es el de su raíz · las barras llenas llegan hasta su fecha límite</span><span style="margin-left:auto">arrastra una tarea a otro día · clic en un día para abrir su pizarra</span></div>`;
   return h;
