@@ -35,7 +35,7 @@ Clip «Agendar»: en Por hacer solo sale lo que Pablo marca (más sueltas y band
 El Día como horario (opción B): bloques con hora y duración, arrastrar, estirar, «Poner hora…».
 
 ## 3.5 (en recogida)
-- (vacío)
+- **Tareas repetidas con hora fija** (propuesta, sin confirmar). Hoy una repetida solo dice mañana/tarde; añadirle hora y duración para que «Correr, L-X-V 7:30, 45 min» aparezca ya colocada en el horario. Y poder escribir la hora al crear una suelta: «correr 7:30 45».
 
 ## Ideas aparcadas
 - Cambios de Claude como tarjetas con casilla (opción B del chat) y Claude integrado en cada pantalla (opción D).
