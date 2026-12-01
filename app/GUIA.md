@@ -149,3 +149,13 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - **Tus actividades**: la primera vez, «+ Nueva actividad…», le pones nombre y eliges el color. Queda guardada para reutilizarla.
 - **Mover y estirar**: igual que las tareas. Un clic sobre el bloque abre su menú: cambiar hora, color, nombre o quitarla. El color y el nombre cambian en todos los días.
 - En Semana y Mes salen como una tira de su color con la hora. Arriba del horario, el total separa tareas y actividades.
+
+
+### Novedades 3.5.1
+
+- **Ruleta para la hora.** «Poner hora…» en una tarea, «+ actividad» y «Cambiar hora…» ya no piden escribir: abren dos ruletas, **Empieza** (hora y minutos) y **Dura** (horas y minutos), de 5 en 5 minutos. Debajo ves cómo queda («10:00 – 11:20 · 1 h 20») y hay botones rápidos de 30 min, 45 min, 1 h, 1 h 30 y 2 h.
+- **En el móvil, deslizar por el horario ya solo desplaza la pantalla**: no intenta crear nada.
+- **Doble toque (o doble clic) en una hora vacía**: eliges «+ Tarea suelta…» o una actividad, y se abre la ruleta con esa hora ya puesta.
+- En el móvil, un toque sobre una actividad abre su menú (cambiar hora, color, nombre o quitarla). Arrastrar y estirar bloques queda para el ratón.
+- **Inicio en el móvil**: lo primero son dos botones grandes, **Día** (hoy) y **Semana**, y debajo el calendario.
+- **Pulsar un día en el calendario de Inicio** lleva a la planificación de ese día (antes abría la ficha de citas).

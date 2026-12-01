@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.5.0";
+const VERSION = "v3.5.1";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -401,9 +401,10 @@ function renderInicio(){
     { k:"archivo", ir:"archivo", dato: archN + " archivado" + (archN===1?'':'s') },
     { k:"ajustes", ir:"ajustes", dato: (localStorage.getItem(LS_RT) ? "Dropbox ✓" : "sin Dropbox") + " · " + (localStorage.getItem(LS_API) ? "Claude ✓" : "sin Claude") }
   ];
-  el.innerHTML = `<div class="arriba">${col("imp","★ Importante",at.imp,"nada marcado")}${col("ven","Vencido",at.ven,"nada vencido")}${col("pro","Próximos 7 días",at.pro,"nada esta semana")}${renderCal(h.slice(0,7), "medio")}</div>
+  const fechaHoy = mayus(DIAS[dow(h)]) + " " + aFecha(h).getDate();
+  el.innerHTML = `<div class="arriba"><div class="movBot"><button data-ir="dia"><small>${esc(fechaHoy)}</small><b>Día</b><span>${plan.length ? hechas + "/" + plan.length + " hechas" : "sin planificar"}</span></button><button data-ir="semana"><small>Semana ${semanaISO(h)}</small><b>Semana</b><span>${semH}/${semT} hechas</span></button></div>${col("imp","★ Importante",at.imp,"nada marcado")}${col("ven","Vencido",at.ven,"nada vencido")}${col("pro","Próximos 7 días",at.pro,"nada esta semana")}${renderCal(h.slice(0,7), "medio")}</div>
     <div class="fichas">${fichas.map((f,i) => `<div class="ficha ${f.grande?'grande':''}" data-ir="${f.ir}" style="--fc:${COLOR_FICHA[f.k]||'var(--tinta)'}"><div class="top">${icono(f.k)}<span class="nom">${esc(texto("f_"+f.k))}</span><span class="num">${String(i+1).padStart(2,'0')}</span></div>${f.lista && f.lista.length ? `<div class="lista">${f.lista.map(x => `<div><i style="background:${x.c}"></i><span>${esc(x.t)}</span></div>`).join("")}</div>` : ''}<h3 data-ed="f_${f.k}">${esc(texto("f_"+f.k))}</h3><div class="dato">${esc(f.dato)}</div></div>`).join("")}</div>`;
-  const calEl = el.querySelector(".cal"); calEl.onclick = (e) => { const dd = e.target.closest("[data-dia]"); if(dd){ calDia = dd.dataset.dia; calMes = calDia.slice(0,7); ir("calendario"); abrirDia(calDia); return; } calMes = h.slice(0,7); ir("calendario"); };
+  const calEl = el.querySelector(".cal"); calEl.onclick = (e) => { const dd = e.target.closest("[data-dia]"); if(dd){ const fd = dd.dataset.dia; ir("dia"); agFecha = fd; render(); window.scrollTo(0, 0); return; } calMes = h.slice(0,7); ir("calendario"); };
   el.querySelectorAll("[data-bloque]").forEach(x => x.onclick = (e) => { if(e.target.closest(".it")) return; abrirBloque(x.dataset.bloque); });
   el.querySelectorAll("[data-abrirnodo]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrir(x.dataset.abrirnodo); });
   el.querySelectorAll("[data-abrirband]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrirBandeja(x.dataset.abrirband); });
@@ -581,7 +582,7 @@ function menuPosit(ref, desde, ancla){
   m.querySelectorAll("[data-a]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const [a, g, fr] = b.dataset.a.split("|"); m.remove();
     if(a === "fr"){ const snap = foto(); if(agendar(g, ref, fr)){ guardar(); render(); toast(fr === "hecho" ? "Hecho" : "Planificado: " + fechaCorta(g) + " · " + FRANJA[fr], snap); } }
     if(a === "quitar"){ const snap = foto(); desagendar(g, ref); guardar(); render(); toast("Quitado del día", snap); }
-    if(a === "hora"){ const q = horaDe(g, ref); const v = prompt("Hora y duración. Ejemplos:  9-10:20   ·   9:00 1h20   ·   16:30 45", q ? rangoTxt(q).replace("–", "-") : ""); if(v === null) return; const ph = parseHoraTxt(v); if(!ph){ toast("No entiendo esa hora"); return; } const snap = foto(); if(ponerHora(g, ref, ph.ini, ph.dur)){ guardar(); render(); toast(rangoTxt(ph) + " · " + durTxt(ph.dur), snap); } }
+    if(a === "hora"){ const q = horaDe(g, ref); pedirHora(i.titulo, q || { ini: horaSugerida(g), dur: 60 }, (ph) => { const snap = foto(); if(ponerHora(g, ref, ph.ini, ph.dur)){ guardar(); render(); toast(rangoTxt(ph) + " · " + durTxt(ph.dur), snap); } }); }
     if(a === "sinhora"){ const snap = foto(); const dq = datos.agenda[g]; if(dq && dq.horas) delete dq.horas[ref]; guardar(); render(); toast("Sin hora", snap); }
     if(a === "plazo"){ const v = prompt("Fecha límite: sábado, mañana, 12/12…  (vacío para quitarla)", i.plazo ? i.plazo.split("-").reverse().slice(0,2).join("/") : ""); if(v === null) return; const snap = foto(); const o = i.tipo === "tarea" ? tarea(ref.slice(6)) : nodo(ref); if(!v.trim()) delete o.plazo; else { const pf = parsePlazo(v); if(!pf){ toast("No entiendo esa fecha"); return; } o.plazo = pf; } guardar(); render(); toast(o.plazo ? "Límite: " + fechaLarga(o.plazo) : "Sin fecha límite", snap); }
     if(a === "abrir") abrir(ref); if(a === "band") abrirBandeja(ref.slice(5)); if(a === "tarea") abrirTarea(ref.slice(6)); });
