@@ -428,7 +428,7 @@ function horarioHtml(f, evs){
     if(x.ev){ g += `<div class="blk ev" data-evento="${x.ev.fecha}" style="${pos}"><div class="bh">${x.ev.hora}</div><div class="bt">${esc(x.ev.texto)}</div></div>`; continue; }
     if(x.blo){ const a = actividad(x.blo.act) || { nombre: "Actividad", color: "#8a877f" }; g += `<div class="blk act ${corto ? 'corto' : ''}" data-blo="${x.blo.id}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${a.color}" title="${esc(a.nombre)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${esc(a.nombre)}</div><i class="rz" title="Estira para dar más o menos tiempo"></i></div>`; continue; }
     const i = refInfo(x.r); if(!i) continue;
-    g += `<div class="pos blk ${x.k === 'hecho' ? 'hecho' : ''} ${corto ? 'corto' : ''}" draggable="true" data-ref="${esc(x.r)}" data-desde="${f}|${x.k}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${i.importante ? '★ ' : ''}${esc(i.titulo)}</div>${corto ? '' : `<div class="bm">${esc(i.proy || i.meta || "")}</div>`}${x.k === 'hecho' ? '' : '<i class="rz" title="Estira para dar más o menos tiempo"></i>'}</div>`;
+    g += `<div class="pos blk ${x.k === 'hecho' ? 'hecho' : ''} ${corto ? 'corto' : ''}" draggable="true" data-ref="${esc(x.r)}" data-desde="${f}|${x.k}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><button class="chk ${x.k === 'hecho' ? 'on' : ''}" data-hchk="${esc(x.r)}" data-f="${f}" title="${x.k === 'hecho' ? 'Desmarcar' : 'Marcar hecha'}" aria-label="Hecha">✓</button><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${i.importante ? '★ ' : ''}${esc(i.titulo)}</div>${corto ? '' : `<div class="bm">${esc(i.proy || i.meta || "")}</div>`}${x.k === 'hecho' ? '' : '<i class="rz" title="Estira para dar más o menos tiempo"></i>'}</div>`;
   }
   if(f === hoy()){ const n = new Date(); const m = n.getHours() * 60 + n.getMinutes(); if(m >= base && m <= fin) g += `<div class="hAhora" style="top:${Y(m)}px"></div>`; }
   return `<div class="colAg horario"><div class="cabCol"><b>Horario</b><span>${plan || planAct ? [plan ? durTxt(plan) + " de tareas" : "", planAct ? durTxt(planAct) + " de actividades" : ""].filter(Boolean).join(" · ") : "arrastra aquí una tarea"}</span></div>${sinHoraEv.map(evt).join("")}<div class="hBot"><button class="suelta" data-suelta="${f}|sinhora">+ tarea suelta</button><button class="suelta" id="bMasAct">+ actividad</button><span>o doble toque en una hora</span></div><div class="hGrid" id="hGrid" data-f="${f}" style="height:${Y(fin) + 14}px">${g}<div class="hGuia" id="hGuia"></div></div></div>`;
@@ -535,4 +535,25 @@ function pedirHora(titulo, inicial, alGuardar){
   v.addEventListener("click", (e) => { if(e.target === v) cerrar(); });
   v.querySelector('[data-x="no"]').onclick = cerrar;
   v.querySelector('[data-x="si"]').onclick = () => { leer(); if(dur < 5 || ini + dur > 24 * 60) return; cerrar(); alGuardar({ ini, dur }); };
+}
+
+
+/* ---------- 3.5.2 · sin columna «Hecho»: casilla en la propia tarea; lo pendiente se arrastra solo ---------- */
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-hchk]"); if(!b) return; e.preventDefault(); e.stopPropagation();
+  const ref = b.dataset.hchk, f = b.dataset.f; const snap = foto(); const era = dondeEsta(ref, f) === "hecho";
+  if(era){ const q = horaDe(f, ref); if(!agendar(f, ref, q ? (q.ini < 14 * 60 ? "manana" : "tarde") : "sinhora")) return; }
+  else { autoCerrado = null; if(!agendar(f, ref, "hecho")) return; }
+  const i = refInfo(ref); guardar(); render(); toast(era ? "Desmarcada" : "Hecha: " + (i ? i.titulo : ""), snap); autoCerrado = null; }, true);
+function vieneTxt(g){ const n = Math.round((aFecha(hoy()) - aFecha(g)) / 864e5); return n === 1 ? "de ayer" : "del " + DCORTO[dow(g)] + " " + aFecha(g).getDate(); }
+/* lo que quedó sin hacer en días pasados pasa a hoy, sin hora, para reasignarlo */
+function arrastrarPendientes(){
+  const h = hoy(); let n = 0;
+  for(let k = 30; k >= 1; k--){ const g = sumar(h, -k); if(!datos.agenda[g]) continue;
+    for(const x of pendientesDia(g)){
+      if(x.ref.startsWith("tarea:")){ const t = tarea(x.ref.slice(6)); if(t && t.rep) continue; }
+      const d = datos.agenda[g]; d.movido = d.movido || {};
+      if(dondeEsta(x.ref, h)){ d.movido[x.ref] = h; n++; continue; }
+      if(!agendar(h, x.ref, "sinhora")) continue; const dh = diaEsc(h); dh.arrastre = dh.arrastre || {}; dh.arrastre[x.ref] = g; n++; } }
+  if(n) guardar();
+  return n;
 }

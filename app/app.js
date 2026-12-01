@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.5.1";
+const VERSION = "v3.5.2";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -474,8 +474,8 @@ function subpasosHtml(ref){
 function posit(ref, desde, extra){
   const i = refInfo(ref); if(!i) return ""; extra = extra || {};
   const dia = (g) => DCORTO[dow(g)] + " " + aFecha(g).getDate();
-  const etq = extra.limite ? `<span class="${i.plazo < hoy() ? 'rojo' : ''}">${textoLimite(i.plazo)}</span>` : (desde !== "pool" && !extra.movido && horaDe(desde.split("|")[0], ref)) ? `<span class="hh">${rangoTxt(horaDe(desde.split("|")[0], ref))}</span>` : extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
-  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp && desde !== "pool"?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${i.c || colorEsp(i.esp)}"><div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${desde === "pool" && i.rutaTxt ? esc(i.rutaTxt) : (i.proy ? `<b class="prj">${esc(i.proy)}</b>` + (i.meta && i.meta !== i.proy ? " › " + esc(i.meta) : "") : esc(i.meta))}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp && desde !== "pool"?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
+  const etq = extra.limite ? `<span class="${i.plazo < hoy() ? 'rojo' : ''}">${textoLimite(i.plazo)}</span>` : extra.viene ? `<span class="rojo">${vieneTxt(extra.viene)}</span>` : (desde !== "pool" && !extra.movido && horaDe(desde.split("|")[0], ref)) ? `<span class="hh">${rangoTxt(horaDe(desde.split("|")[0], ref))}</span>` : extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
+  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp && desde !== "pool"?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${i.c || colorEsp(i.esp)}">${extra.chk ? `<button class="chk ${i.hecho ? 'on' : ''}" data-hchk="${esc(ref)}" data-f="${extra.chk}" title="${i.hecho ? 'Desmarcar' : 'Marcar hecha'}" aria-label="Hecha">✓</button>` : ''}<div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${desde === "pool" && i.rutaTxt ? esc(i.rutaTxt) : (i.proy ? `<b class="prj">${esc(i.proy)}</b>` + (i.meta && i.meta !== i.proy ? " › " + esc(i.meta) : "") : esc(i.meta))}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp && desde !== "pool"?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
 }
 function evt(e){ return `<div class="evt" data-evento="${e.fecha}">${e.hora?'<b>'+e.hora+'</b>':'<b>·</b>'}${esc(e.texto)}</div>`; }
 function poolHtml(excluir, conOtroDia){
@@ -488,6 +488,7 @@ function poolHtml(excluir, conOtroDia){
   return h;
 }
 function renderAgenda(){
+  arrastrarPendientes();
   if(!agFecha) agFecha = hoy();
   const el = $("#agenda"); const h0 = hoy();
   let titulo, sub, paso;
@@ -498,7 +499,7 @@ function renderAgenda(){
     <span class="seg grande"><button data-modo="dia" class="${agModo==='dia'?'on':''}">Día</button><button data-modo="semana" class="${agModo==='semana'?'on':''}">Semana</button><button data-modo="mes" class="${agModo==='mes'?'on':''}">Mes</button></span></div><div class="acciones">
     <button class="btn sec" data-nav="-1" title="Anterior">◀</button><button class="btn sec" data-nav="0">Hoy</button><button class="btn sec" data-nav="1" title="Siguiente">▶</button>
     ${agModo !== "mes" ? `<button class="btn" id="bPlanificar">✦ Planifícame ${agModo==='dia'?'el día':'la semana'}</button>` : ''}</div></div>`;
-  const restos = (agModo === "semana" || (agModo === "dia" && agFecha === h0)) ? diaConRestos() : null;
+  const restos = null; // lo pendiente de días anteriores se arrastra solo (arrastrarPendientes)
   if(restos) h += `<div class="banner">El ${fechaLarga(restos.f)} quedaron <b>${restos.p.length}</b> sin hacer.<button class="btn" id="bArrastrar">Pasarlas a hoy</button></div>`;
   if(agModo === "dia") h += renderDia(agFecha); else if(agModo === "semana") h += renderSemana(agFecha); else h += renderMes(agFecha);
   el.innerHTML = h;
@@ -519,15 +520,14 @@ function renderDia(f){
   const conteo = {}; for(const x of planDe(f)){ const i = refInfo(x.ref); if(i && i.esp) conteo[i.esp] = (conteo[i.esp]||0) + 1; }
   const evs = eventosDe(f);
   const lista = (k) => (d[k]||[]).filter(r => visibleRef(r, f)).map(r => posit(r, f + "|" + k, { movido: (d.movido||{})[r] })).join("");
-  const sinH = ["manana","tarde","sinhora"].flatMap(k => (d[k]||[]).filter(r => visibleRef(r, f) && !horaDe(f, r)).map(r => ({ r, k })));
+  const sinH = ["manana","tarde","sinhora","hecho"].flatMap(k => (d[k]||[]).filter(r => visibleRef(r, f) && !horaDe(f, r)).map(r => ({ r, k })));
   const tot = planDe(f).length, hechas = (d.hecho||[]).filter(r => visibleRef(r, f)).length;
   const lims = limitesDe(f); for(const r of conLimite()) enDia.add(r.ref);
   let h = chipsEspacios(conteo);
   if(lims.length) h += `<div class="limBand"><div class="cabCol"><b>Con fecha límite</b><span>${lims.length}</span></div><div class="limFila">${lims.map(r => posit(r, "pool", { limite:true })).join("")}</div></div>`;
   h += `<div class="tableroDia">`;
-  h += `<div class="colAg pool" data-drop="pool">${sinH.length ? `<div class="cabCol"><b>Para este día</b><span>${sinH.length} sin hora</span></div><div data-drop="${f}|sinhora" style="display:flex;flex-direction:column;gap:7px">${sinH.map(x => posit(x.r, f + "|" + x.k, { movido: (d.movido||{})[x.r], franja: x.k === "sinhora" ? null : x.k })).join("")}</div><div style="height:10px"></div>` : ''}${poolHtml(enDia, true)}</div>`;
+  h += `<div class="colAg pool" data-drop="pool">${sinH.length ? `<div class="cabCol"><b>Para este día</b><span>${hechas}/${tot} hechas</span></div><div data-drop="${f}|sinhora" style="display:flex;flex-direction:column;gap:7px">${sinH.map(x => posit(x.r, f + "|" + x.k, { movido: (d.movido||{})[x.r], franja: x.k === "sinhora" || x.k === "hecho" ? null : x.k, chk: (d.movido||{})[x.r] ? null : f, viene: x.k !== "hecho" ? (d.arrastre||{})[x.r] : null })).join("")}</div><div style="height:10px"></div>` : ''}${poolHtml(enDia, true)}</div>`;
   h += horarioHtml(f, evs);
-  h += `<div class="colAg hecho" data-drop="${f}|hecho"><div class="cabCol"><b>Hecho</b><span>${hechas}/${tot}</span></div>${lista("hecho")}<div class="huecoDrop">SUELTA LO TERMINADO</div></div>`;
   return h + `</div>`;
 }
 function renderSemana(f){

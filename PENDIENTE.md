@@ -37,13 +37,15 @@ El Día como horario (opción B): bloques con hora y duración, arrastrar, estir
 ## 3.5 — publicada el 1 dic
 Actividades en el horario: bloques con color elegido, sin ser tareas.
 
-## 3.6 (en recogida)
-- **Quitar la columna «Hecho» del Día.** La tarea hecha se queda en su sitio del horario, en verde y tachada, con una casilla ✓ en el propio bloque para marcarla. Las hechas sin hora se quedan tachadas en «Para este día». Lo no hecho se ve en su color normal.
-- **Arrastre automático al cambiar de día.** Lo que quedó sin hacer ayer aparece hoy en «Para este día» sin hora, con la marca «de ayer», para reasignarlo. En el día anterior queda como «→ movida». Sustituye al aviso «quedaron N sin hacer · Pasarlas a hoy». Las actividades no se arrastran.
+## 3.5.2 — publicada el 1 dic
+Día sin columna Hecho (casilla en la tarea, verde y tachada) y arrastre automático de lo pendiente al día siguiente.
+
+## 4.0 (en recogida) — no habrá 3.6
 - **Actividades que se repiten** (pendiente de confirmar): «Correr, L-X-V 7:30, 45 min» y que aparezca sola esos días.
 - **Citas del calendario como actividad** (pendiente de confirmar): hoy salen en negro y siempre de 1 h; unirlas a las actividades para darles duración y color.
 - **Gestionar la lista de actividades en Ajustes** (borrar una que ya no se usa).
 - Escribir la hora al crear una tarea suelta: «planos 9-10».
+- En el móvil, que el horario se abra colocado en la hora actual.
 
 ## Ideas aparcadas
 - Cambios de Claude como tarjetas con casilla (opción B del chat) y Claude integrado en cada pantalla (opción D).

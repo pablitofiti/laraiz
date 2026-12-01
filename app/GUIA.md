@@ -159,3 +159,11 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - En el móvil, un toque sobre una actividad abre su menú (cambiar hora, color, nombre o quitarla). Arrastrar y estirar bloques queda para el ratón.
 - **Inicio en el móvil**: lo primero son dos botones grandes, **Día** (hoy) y **Semana**, y debajo el calendario.
 - **Pulsar un día en el calendario de Inicio** lleva a la planificación de ese día (antes abría la ficha de citas).
+
+
+### Novedades 3.5.2
+
+- **El Día ya no tiene columna «Hecho».** Cada tarea lleva una casilla redonda: púlsala y se queda en su sitio, en verde y tachada; vuelve a pulsarla para desmarcarla. Lo que no está hecho sigue en su color normal.
+- Las tareas del día sin hora (a la izquierda, «Para este día») llevan la misma casilla. Ahí arriba ves el total: «2/6 hechas».
+- **Lo pendiente se arrastra solo.** Al abrir la app un día nuevo, lo que quedó sin hacer aparece en «Para este día», sin hora y con la etiqueta «de ayer» (o «del sá 28»), para que lo recoloques. En el día anterior queda marcado como movida. Ya no sale el aviso de «Pasarlas a hoy».
+- No se arrastran las actividades ni las tareas repetidas.
