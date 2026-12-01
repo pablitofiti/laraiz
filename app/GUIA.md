@@ -140,3 +140,12 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - Arriba ves el total planificado. Si dos tareas coinciden en hora, salen una al lado de la otra. Las citas del calendario con hora salen como bloque negro. Una línea roja marca la hora actual.
 - Lo que tengas en el día sin hora queda a la izquierda, en «Para este día». Al marcar una tarea hecha conserva su hora; si la llevas a otro día, la pierde.
 - En la Semana, cada tarjeta muestra su hora y van ordenadas por hora.
+
+
+### Novedades 3.5
+
+- **Actividades**: bloques que ocupan una hora del día con su color (correr, gimnasio, comer, descanso…). No son tareas: no tienen casilla de hecho, no salen en «Por hacer» y no cuentan en las hechas.
+- **Crear**: en Agenda → Día, arrastra sobre un hueco vacío del horario desde la hora de inicio hasta la de fin y elige la actividad. O pulsa «+ actividad» y escribe la hora (`7:30 45`, `19-20`).
+- **Tus actividades**: la primera vez, «+ Nueva actividad…», le pones nombre y eliges el color. Queda guardada para reutilizarla.
+- **Mover y estirar**: igual que las tareas. Un clic sobre el bloque abre su menú: cambiar hora, color, nombre o quitarla. El color y el nombre cambian en todos los días.
+- En Semana y Mes salen como una tira de su color con la hora. Arriba del horario, el total separa tareas y actividades.

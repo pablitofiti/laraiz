@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.4.0";
+const VERSION = "v3.5.0";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -542,7 +542,7 @@ function renderSemana(f){
     const rk = (x) => { if(x.k === "hecho") return 5000; const q = horaDe(g, x.r); return q ? q.ini : (x.k === "manana" ? 839 : x.k === "tarde" ? 1300 : 1400); }; items.sort((a,b) => rk(a) - rk(b));
     const hechas = items.filter(x => x.k === "hecho").length; totT += items.length; totH += hechas;
     for(const x of items){ const i = refInfo(x.r); const e = i.esp || "_"; porEsp[e] = porEsp[e] || [0,0]; porEsp[e][0]++; if(x.k === "hecho") porEsp[e][1]++; }
-    const cuerpo = eventosDe(g).map(evt).join("") + limitesDe(g).map(tiraLimite).join("") + items.map(x => posit(x.r, g + "|" + x.k, { franja: x.k === "hecho" ? null : x.k, movido: (d.movido||{})[x.r] })).join("");
+    const cuerpo = eventosDe(g).map(evt).join("") + bloquesDe(g).map(tiraActividad).join("") + limitesDe(g).map(tiraLimite).join("") + items.map(x => posit(x.r, g + "|" + x.k, { franja: x.k === "hecho" ? null : x.k, movido: (d.movido||{})[x.r] })).join("");
     h += `<div class="colAg ${finde?'finde':''}" data-drop="${g}|sinhora"><div class="cabCol ${esHoy?'hoy':(pasado?'dim':'')}" data-semdia="${g}" style="cursor:pointer" title="Abrir la pizarra de este día"><b><span class="mono" style="font-size:10px;font-weight:400;color:var(--grisClaro);margin-right:4px">${DCORTO[dow(g)].toUpperCase()}</span><span class="dnum">${aFecha(g).getDate()}</span></b><span>${items.length ? hechas + '/' + items.length : ''}</span></div>${cuerpo || '<div class="huecoDrop">LIBRE</div>'}</div>`;
   }
   h += `</div><div class="resumenSem"><span style="color:var(--tinta)">SEMANA ${semanaISO(f)} · ${totH} de ${totT} hechas</span>${espacios().filter(e => porEsp[e.id]).map(e => `<span><i style="background:${e.color}"></i>${esc(e.nombre)} ${porEsp[e.id][1]}/${porEsp[e.id][0]}</span>`).join("")}<span style="margin-left:auto">toca una tarea para elegir mañana o tarde · clic en un día para abrir su pizarra</span></div>`;
@@ -558,7 +558,7 @@ function renderMes(f){
     const tiras = lims.map(tiraLimite).concat(p.map(x => { const inf = refInfo(x.ref); const mov = (d.movido||{})[x.ref];
       return `<div class="pos tira ${x.franja === 'hecho' ? 'hecho' : ''} ${mov ? 'movido' : ''}" draggable="true" data-ref="${esc(x.ref)}" data-desde="${g}|${x.franja}" style="--c:${inf.c || colorEsp(inf.esp)}" title="${esc(inf.titulo)}">${inf.importante ? '★ ' : ''}${esc(inf.titulo)}</div>`; }));
     const evs = eventosDe(g).map(e => `<div class="tira ev" title="${esc(e.texto)}">${e.hora ? e.hora + ' ' : ''}${esc(e.texto)}</div>`);
-    const todo = evs.concat(tiras); const resto = todo.length - MAX;
+    const todo = evs.concat(bloquesDe(g).map(tiraActividad), tiras); const resto = todo.length - MAX;
     h += `<div class="d ${fuera?'fuera':''} ${g===h0?'hoy':''} ${g<h0?'pasado':''}" data-mesdia="${g}" data-drop="${g}|sinhora"><div class="nFila"><span class="n">${dd.getDate()}</span>${p.length ? `<span class="r">${hechas.length}/${p.length}</span>` : ''}</div>${todo.slice(0, resto > 0 ? MAX - 1 : MAX).join("")}${resto > 0 ? `<span class="mas">+${resto + 1} más</span>` : ''}</div>`; }
   h += `</div><div class="resumenSem"><span style="color:var(--tinta)">${MESES[m].toUpperCase()} ${y} · ${totH} de ${totT} hechas</span><span>el color es el de su raíz · las barras llenas llegan hasta su fecha límite</span><span style="margin-left:auto">arrastra una tarea a otro día · clic en un día para abrir su pizarra</span></div>`;
   return h;

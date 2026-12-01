@@ -414,22 +414,24 @@ function horarioHtml(f, evs){
   for(const k of ["manana","tarde","sinhora","hecho"]) for(const r of (d[k] || [])){ const q = horaDe(f, r); if(!q || !visibleRef(r, f)) continue; its.push({ r, k, ini: q.ini, dur: q.dur }); }
   const sinHoraEv = evs.filter(e => !e.hora);
   for(const e of evs.filter(e => e.hora)){ const [a, b] = e.hora.split(":"); its.push({ ev: e, ini: (+a) * 60 + (+b || 0), dur: 60 }); }
+  for(const b of bloquesDe(f)) its.push({ blo: b, ini: b.ini, dur: b.dur });
   its.sort((a, b) => a.ini - b.ini || b.dur - a.dur);
   // carriles para lo que se solapa
   let grupo = [], finG = -1; const cerrar = () => { const carr = []; for(const x of grupo){ let c = carr.findIndex(t => t <= x.ini); if(c < 0){ c = carr.length; carr.push(0); } carr[c] = x.ini + Math.max(x.dur, 25); x.c = c; } for(const x of grupo) x.n = carr.length; grupo = []; };
   for(const x of its){ if(grupo.length && x.ini >= finG){ cerrar(); finG = -1; } grupo.push(x); finG = Math.max(finG, x.ini + Math.max(x.dur, 25)); } cerrar();
-  const plan = its.filter(x => x.r && x.k !== "hecho").reduce((a, x) => a + x.dur, 0);
+  const plan = its.filter(x => x.r && x.k !== "hecho").reduce((a, x) => a + x.dur, 0); const planAct = its.filter(x => x.blo).reduce((a, x) => a + x.dur, 0);
   let g = "";
   for(let hh = HOR.h0; hh <= HOR.h1; hh++) g += `<div class="hLin" style="top:${Y(hh * 60)}px"><span>${hh}:00</span></div>` + (hh < HOR.h1 ? `<div class="hLin med" style="top:${Y(hh * 60 + 30)}px"></div>` : "");
   for(const x of its){
     const top = Y(Math.max(base, x.ini)), alto = Math.max(22, Math.round(x.dur * HOR.px) - 2); const izq = 100 * x.c / x.n, an = 100 / x.n; const corto = alto < 46;
     const pos = `top:${top}px;height:${alto}px;left:calc(54px + (100% - 62px) * ${(izq / 100).toFixed(4)});width:calc((100% - 62px) * ${(an / 100).toFixed(4)} - 4px)`;
     if(x.ev){ g += `<div class="blk ev" data-evento="${x.ev.fecha}" style="${pos}"><div class="bh">${x.ev.hora}</div><div class="bt">${esc(x.ev.texto)}</div></div>`; continue; }
+    if(x.blo){ const a = actividad(x.blo.act) || { nombre: "Actividad", color: "#8a877f" }; g += `<div class="blk act ${corto ? 'corto' : ''}" data-blo="${x.blo.id}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${a.color}" title="${esc(a.nombre)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${esc(a.nombre)}</div><i class="rz" title="Estira para dar más o menos tiempo"></i></div>`; continue; }
     const i = refInfo(x.r); if(!i) continue;
     g += `<div class="pos blk ${x.k === 'hecho' ? 'hecho' : ''} ${corto ? 'corto' : ''}" draggable="true" data-ref="${esc(x.r)}" data-desde="${f}|${x.k}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${i.importante ? '★ ' : ''}${esc(i.titulo)}</div>${corto ? '' : `<div class="bm">${esc(i.proy || i.meta || "")}</div>`}${x.k === 'hecho' ? '' : '<i class="rz" title="Estira para dar más o menos tiempo"></i>'}</div>`;
   }
   if(f === hoy()){ const n = new Date(); const m = n.getHours() * 60 + n.getMinutes(); if(m >= base && m <= fin) g += `<div class="hAhora" style="top:${Y(m)}px"></div>`; }
-  return `<div class="colAg horario"><div class="cabCol"><b>Horario</b><span>${plan ? durTxt(plan) + " planificadas" : "arrastra aquí una tarea"}</span></div>${sinHoraEv.map(evt).join("")}<button class="suelta" data-suelta="${f}|sinhora">+ tarea suelta</button><div class="hGrid" id="hGrid" data-f="${f}" style="height:${Y(fin) + 14}px">${g}<div class="hGuia" id="hGuia"></div></div></div>`;
+  return `<div class="colAg horario"><div class="cabCol"><b>Horario</b><span>${plan || planAct ? [plan ? durTxt(plan) + " de tareas" : "", planAct ? durTxt(planAct) + " de actividades" : ""].filter(Boolean).join(" · ") : "arrastra aquí una tarea"}</span></div>${sinHoraEv.map(evt).join("")}<div class="hBot"><button class="suelta" data-suelta="${f}|sinhora">+ tarea suelta</button><button class="suelta" id="bMasAct">+ actividad</button><span>o arrastra sobre un hueco vacío</span></div><div class="hGrid" id="hGrid" data-f="${f}" style="height:${Y(fin) + 14}px">${g}<div class="hGuia" id="hGuia"></div></div></div>`;
 }
 let hAgarre = 0;
 function instalarHorario(el, f){
@@ -444,8 +446,55 @@ function instalarHorario(el, f){
     z.addEventListener("click", (e) => e.stopPropagation());
     z.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); b.draggable = false; z.setPointerCapture(e.pointerId); const ini = +b.dataset.ini; let dur = +b.dataset.dur; const y0 = e.clientY, d0 = dur;
       const mover = (ev) => { dur = Math.max(HOR.paso, Math.round((d0 + (ev.clientY - y0) / HOR.px) / HOR.paso) * HOR.paso); b.style.height = Math.max(22, Math.round(dur * HOR.px) - 2) + "px"; const bh = b.querySelector(".bh"); if(bh) bh.innerHTML = rangoTxt({ ini, dur }) + " <span>· " + durTxt(dur) + "</span>"; };
-      const soltar = () => { z.removeEventListener("pointermove", mover); z.removeEventListener("pointerup", soltar); z.removeEventListener("pointercancel", soltar); b.draggable = true; if(dur === d0) return; const snap = foto(); ponerHora(f, b.dataset.ref, ini, dur); guardar(); render(); toast(durTxt(dur), snap); };
+      const soltar = () => { z.removeEventListener("pointermove", mover); z.removeEventListener("pointerup", soltar); z.removeEventListener("pointercancel", soltar); b.draggable = true; if(dur === d0) return; const snap = foto(); if(b.dataset.blo){ const q = bloque(b.dataset.blo); if(q) q.dur = dur; } else ponerHora(f, b.dataset.ref, ini, dur); guardar(); render(); toast(durTxt(dur), snap); };
       z.addEventListener("pointermove", mover); z.addEventListener("pointerup", soltar); z.addEventListener("pointercancel", soltar); });
   });
-  const ah = grid.querySelector(".hAhora, .blk"); const col = grid.closest(".colAg"); if(col && !col.dataset.visto){ col.dataset.visto = "1"; }
+  // actividades: mover con el ratón o el dedo; un toque abre su menú
+  grid.querySelectorAll(".blk.act").forEach(b => { b.addEventListener("pointerdown", (e) => { if(e.target.classList.contains("rz")) return; e.preventDefault(); b.setPointerCapture(e.pointerId); const q = bloque(b.dataset.blo); if(!q) return; const y0 = e.clientY, i0 = q.ini; let ini = i0, movido = false;
+      const mover = (ev) => { if(Math.abs(ev.clientY - y0) > 4) movido = true; if(!movido) return; ini = Math.max(base, Math.min(HOR.h1 * 60 - HOR.paso, Math.round((i0 + (ev.clientY - y0) / HOR.px) / HOR.paso) * HOR.paso)); b.style.top = Math.round((ini - base) * HOR.px) + "px"; const bh = b.querySelector(".bh"); if(bh) bh.innerHTML = rangoTxt({ ini, dur: q.dur }) + " <span>· " + durTxt(q.dur) + "</span>"; };
+      const soltar = () => { b.removeEventListener("pointermove", mover); b.removeEventListener("pointerup", soltar); b.removeEventListener("pointercancel", soltar); if(!movido){ menuBloque(q, b); return; } if(ini === i0) return; const snap = foto(); q.ini = ini; guardar(); render(); toast(rangoTxt(q), snap); };
+      b.addEventListener("pointermove", mover); b.addEventListener("pointerup", soltar); b.addEventListener("pointercancel", soltar); });
+    b.addEventListener("click", (e) => e.stopPropagation()); });
+  // arrastrar sobre un hueco vacío crea una actividad
+  grid.addEventListener("pointerdown", (e) => { const tg = e.target; if(!(tg === grid || tg.classList.contains("hLin") || (tg.parentElement && tg.parentElement.classList.contains("hLin")))) return; if(e.button) return; e.preventDefault(); grid.setPointerCapture(e.pointerId);
+    const m0 = minDe(e.clientY, 0); let m1 = m0 + HOR.paso; const sel = document.createElement("div"); sel.className = "hSel"; grid.appendChild(sel);
+    const pinta = () => { const a = Math.min(m0, m1), z = Math.max(m0, m1); sel.style.top = Math.round((a - base) * HOR.px) + "px"; sel.style.height = Math.max(4, Math.round((z - a) * HOR.px)) + "px"; sel.textContent = fmtMin(a) + "–" + fmtMin(z); };
+    const mover = (ev) => { m1 = minDe(ev.clientY, 0); if(m1 === m0) m1 = m0 + HOR.paso; pinta(); }; pinta();
+    const soltar = () => { grid.removeEventListener("pointermove", mover); grid.removeEventListener("pointerup", soltar); grid.removeEventListener("pointercancel", soltar); const a = Math.min(m0, m1), z = Math.max(m0, m1); if(z - a < 20){ sel.remove(); return; }
+      elegirActividad(sel, (act) => { const snap = foto(); nuevoBloque(f, act.id, a, z - a); guardar(); render(); toast(act.nombre + " · " + fmtMin(a) + "–" + fmtMin(z), snap); }, () => sel.remove()); };
+    grid.addEventListener("pointermove", mover); grid.addEventListener("pointerup", soltar); grid.addEventListener("pointercancel", soltar); });
+  const ba = el.querySelector("#bMasAct"); if(ba) ba.onclick = (e) => { e.stopPropagation(); elegirActividad(ba, (act) => { const v = prompt(act.nombre + " — hora y duración. Ejemplos:  7:30 45   ·   19-20", "9-10"); if(v === null) return; const ph = parseHoraTxt(v); if(!ph){ toast("No entiendo esa hora"); return; } const snap = foto(); nuevoBloque(f, act.id, ph.ini, ph.dur); guardar(); render(); toast(act.nombre + " · " + rangoTxt(ph), snap); }); };
 }
+
+/* ---------- 3.5 · actividades: ocupan una hora con su color, no son tareas ---------- */
+const COL_ACT = ["#e3b655","#eb9a62","#d9695a","#d16ba5","#a77bd8","#5b80d0","#3fb0c9","#5aa882","#7c9a3e","#8a877f"];
+function actividades(){ return datos.actividades || (datos.actividades = []); }
+function actividad(id){ return actividades().find(a => a.id === id); }
+function bloques(){ return datos.bloques || (datos.bloques = []); }
+function bloque(id){ return bloques().find(b => b.id === id); }
+function bloquesDe(f){ return bloques().filter(b => b.fecha === f).sort((a, b) => a.ini - b.ini); }
+function nuevoBloque(f, act, ini, dur){ const b = { id: uid("k"), fecha: f, act, ini, dur }; bloques().push(b); return b; }
+function menuFlot(ancla, html){ document.querySelectorAll(".menuPos").forEach(m => m.remove()); const m = document.createElement("div"); m.className = "menuPos"; m.innerHTML = html; document.body.appendChild(m);
+  const r = ancla.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left + window.scrollX + 60, window.scrollX + window.innerWidth - m.offsetWidth - 8)) + "px"; m.style.top = Math.min(r.bottom + window.scrollY + 4, window.scrollY + window.innerHeight - m.offsetHeight - 8) + "px"; m.onclick = (e) => e.stopPropagation(); m.onpointerdown = (e) => e.stopPropagation(); return m; }
+function paletaHtml(sel){ return `<div class="sw">${COL_ACT.map(c => `<button data-col="${c}" class="${c === sel ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join("")}</div>`; }
+function elegirActividad(ancla, alElegir, alCancelar){
+  let hecho = false; const fin = () => { if(!hecho && alCancelar) alCancelar(); };
+  const m = menuFlot(ancla, `<div class="t">¿Qué actividad?</div>` + actividades().map(a => `<button data-act="${a.id}"><i class="pto" style="background:${a.color}"></i>${esc(a.nombre)}</button>`).join("") + `<button data-act="_nueva">+ Nueva actividad…</button>`);
+  m.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+    if(b.dataset.act !== "_nueva"){ hecho = true; m.remove(); alElegir(actividad(b.dataset.act)); return; }
+    const nombre = (prompt("Nombre de la actividad (correr, gimnasio, comer…)") || "").trim(); if(!nombre){ m.remove(); fin(); return; }
+    m.classList.add("menuColor"); m.innerHTML = `<div class="t" style="padding:2px 2px 8px">Color para «${esc(nombre)}»</div>` + paletaHtml(null);
+    m.querySelectorAll("[data-col]").forEach(c => c.onclick = () => { const a = { id: uid("a"), nombre, color: c.dataset.col }; actividades().push(a); hecho = true; m.remove(); alElegir(a); }); });
+  setTimeout(() => document.addEventListener("click", () => { if(document.body.contains(m)){ m.remove(); } fin(); }, { once: true }), 0);
+}
+function menuBloque(q, ancla){
+  const a = actividad(q.act) || { nombre: "Actividad", color: "#8a877f" };
+  const m = menuFlot(ancla, `<div class="t">${esc(a.nombre)} · ${rangoTxt(q)}</div><button data-o="hora">Cambiar hora…</button><button data-o="color">Cambiar color…</button><button data-o="nombre">Cambiar nombre…</button><button data-o="del" style="color:var(--rojo)">Quitar del horario</button>`);
+  m.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { const o = b.dataset.o; const snap = foto();
+    if(o === "hora"){ m.remove(); const v = prompt("Hora y duración. Ejemplos:  7:30 45   ·   19-20", rangoTxt(q).replace("–", "-")); if(v === null) return; const ph = parseHoraTxt(v); if(!ph){ toast("No entiendo esa hora"); return; } q.ini = ph.ini; q.dur = ph.dur; guardar(); render(); toast(rangoTxt(q), snap); }
+    if(o === "nombre"){ m.remove(); const v = (prompt("Nombre de la actividad (cambia en todos los días)", a.nombre) || "").trim(); if(!v || !actividad(q.act)) return; actividad(q.act).nombre = v; guardar(); render(); }
+    if(o === "del"){ m.remove(); datos.bloques = bloques().filter(x => x.id !== q.id); guardar(); render(); toast("Actividad quitada", snap); }
+    if(o === "color"){ m.classList.add("menuColor"); m.innerHTML = `<div class="t" style="padding:2px 2px 8px">Color de «${esc(a.nombre)}» (cambia en todos los días)</div>` + paletaHtml(a.color); m.querySelectorAll("[data-col]").forEach(c => c.onclick = () => { m.remove(); if(actividad(q.act)) actividad(q.act).color = c.dataset.col; guardar(); render(); }); } });
+  setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }), 0);
+}
+function tiraActividad(b){ const a = actividad(b.act) || { nombre: "Actividad", color: "#8a877f" }; return `<div class="tira act" style="--c:${a.color}" title="${esc(a.nombre)} · ${rangoTxt(b)}"><b>${fmtMin(b.ini)}</b> ${esc(a.nombre)}</div>`; }
