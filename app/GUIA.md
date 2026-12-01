@@ -130,3 +130,13 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 ### Novedades 3.3.1
 
 - En las tarjetas de la agenda, debajo del título sale primero **el proyecto** en negrita y luego la carpeta: «CLUB DE PÁDEL FUENGIROLA › INICIAL», para ver de un vistazo de qué proyecto es cada tarea.
+
+
+### Novedades 3.4
+
+- **El Día es ahora un horario**, de 7:00 a 22:00. Arrastra una tarea desde «Por hacer» (o desde «Para este día») a la hora que quieras y queda como un bloque de 1 hora.
+- **Mover**: arrastra el bloque arriba o abajo. **Dar más o menos tiempo**: estira su borde de abajo. Va de 10 en 10 minutos.
+- **Hora exacta**: pulsa la tarea → «Poner hora…» y escribe `9-10:20`, `9:00 1h20` o `16:30 45`. Así puedes poner 1 h 20 y dejar los 40 minutos siguientes vacíos como descanso. Es también la forma de hacerlo en el móvil.
+- Arriba ves el total planificado. Si dos tareas coinciden en hora, salen una al lado de la otra. Las citas del calendario con hora salen como bloque negro. Una línea roja marca la hora actual.
+- Lo que tengas en el día sin hora queda a la izquierda, en «Para este día». Al marcar una tarea hecha conserva su hora; si la llevas a otro día, la pierde.
+- En la Semana, cada tarjeta muestra su hora y van ordenadas por hora.

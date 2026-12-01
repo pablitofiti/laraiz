@@ -384,3 +384,68 @@ document.addEventListener("click", (e) => { const b = e.target.closest && e.targ
   const n = nodo(b.dataset.clip); if(!n) return; const snap = foto(); if(n.pin) delete n.pin; else n.pin = true;
   document.querySelectorAll(".menuPos").forEach(m => m.remove());
   guardar(); render(); toast(n.pin ? "📎 En Por hacer: " + n.titulo : "Quitada de Por hacer", snap); }, true);
+
+
+/* ---------- 3.4 · el día como horario ---------- */
+const HOR = { h0: 7, h1: 22, px: 1.2, paso: 10 };
+function horaDe(f, ref){ const d = datos.agenda && datos.agenda[f]; return (d && d.horas && d.horas[ref]) || null; }
+function fmtMin(m){ return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); }
+function rangoTxt(q){ return fmtMin(q.ini) + "–" + fmtMin(q.ini + q.dur); }
+function durTxt(d){ const h = Math.floor(d / 60), m = d % 60; return h ? (h + " h" + (m ? " " + m : "")) : (m + " min"); }
+function ponerHora(f, ref, ini, dur){
+  ini = Math.max(0, Math.min(23 * 60 + 50, Math.round(ini))); dur = Math.max(5, Math.min(24 * 60 - ini, Math.round(dur)));
+  if(dondeEsta(ref, f) !== "hecho" && !agendar(f, ref, ini < 14 * 60 ? "manana" : "tarde")) return false;
+  const d = diaEsc(f); d.horas = d.horas || {}; d.horas[ref] = { ini, dur }; return true;
+}
+/* «9-10:20» · «9:00 1h20» · «16:30 45» · «9» */
+function parseHoraTxt(v){
+  v = String(v || "").trim().toLowerCase().replace(/,/g, ".").replace(/\s+/g, " "); if(!v) return null;
+  const hm = (a, b) => { const h = +a, m = b ? +b : 0; return (h > 23 || m > 59) ? null : h * 60 + m; };
+  let m = v.match(/^(\d{1,2})(?:[:.h](\d{2}))?\s*(?:-|–|a|hasta)\s*(\d{1,2})(?:[:.h](\d{2}))?$/);
+  if(m){ const a = hm(m[1], m[2]), b = hm(m[3], m[4]); if(a === null || b === null || b <= a) return null; return { ini: a, dur: b - a }; }
+  m = v.match(/^(\d{1,2})(?:[:.](\d{2}))?(?: (.+))?$/); if(!m) return null;
+  const a = hm(m[1], m[2]); if(a === null) return null; let dur = 60; const r = (m[3] || "").trim();
+  if(r){ let x = r.match(/^(\d+(?:\.\d+)?)\s*h(?:oras?)?\s*(?:y\s*)?(\d{1,2})?\s*(?:m|min)?$/); if(x) dur = Math.round(parseFloat(x[1]) * 60) + (x[2] ? +x[2] : 0); else { x = r.match(/^(\d{1,3})\s*(?:m|min|minutos)?$/); if(!x) return null; dur = +x[1]; } }
+  if(dur < 5) return null; return { ini: a, dur };
+}
+function horarioHtml(f, evs){
+  const d = diaLeer(f); const base = HOR.h0 * 60, fin = HOR.h1 * 60; const Y = (m) => Math.round((m - base) * HOR.px);
+  const its = [];
+  for(const k of ["manana","tarde","sinhora","hecho"]) for(const r of (d[k] || [])){ const q = horaDe(f, r); if(!q || !visibleRef(r, f)) continue; its.push({ r, k, ini: q.ini, dur: q.dur }); }
+  const sinHoraEv = evs.filter(e => !e.hora);
+  for(const e of evs.filter(e => e.hora)){ const [a, b] = e.hora.split(":"); its.push({ ev: e, ini: (+a) * 60 + (+b || 0), dur: 60 }); }
+  its.sort((a, b) => a.ini - b.ini || b.dur - a.dur);
+  // carriles para lo que se solapa
+  let grupo = [], finG = -1; const cerrar = () => { const carr = []; for(const x of grupo){ let c = carr.findIndex(t => t <= x.ini); if(c < 0){ c = carr.length; carr.push(0); } carr[c] = x.ini + Math.max(x.dur, 25); x.c = c; } for(const x of grupo) x.n = carr.length; grupo = []; };
+  for(const x of its){ if(grupo.length && x.ini >= finG){ cerrar(); finG = -1; } grupo.push(x); finG = Math.max(finG, x.ini + Math.max(x.dur, 25)); } cerrar();
+  const plan = its.filter(x => x.r && x.k !== "hecho").reduce((a, x) => a + x.dur, 0);
+  let g = "";
+  for(let hh = HOR.h0; hh <= HOR.h1; hh++) g += `<div class="hLin" style="top:${Y(hh * 60)}px"><span>${hh}:00</span></div>` + (hh < HOR.h1 ? `<div class="hLin med" style="top:${Y(hh * 60 + 30)}px"></div>` : "");
+  for(const x of its){
+    const top = Y(Math.max(base, x.ini)), alto = Math.max(22, Math.round(x.dur * HOR.px) - 2); const izq = 100 * x.c / x.n, an = 100 / x.n; const corto = alto < 46;
+    const pos = `top:${top}px;height:${alto}px;left:calc(54px + (100% - 62px) * ${(izq / 100).toFixed(4)});width:calc((100% - 62px) * ${(an / 100).toFixed(4)} - 4px)`;
+    if(x.ev){ g += `<div class="blk ev" data-evento="${x.ev.fecha}" style="${pos}"><div class="bh">${x.ev.hora}</div><div class="bt">${esc(x.ev.texto)}</div></div>`; continue; }
+    const i = refInfo(x.r); if(!i) continue;
+    g += `<div class="pos blk ${x.k === 'hecho' ? 'hecho' : ''} ${corto ? 'corto' : ''}" draggable="true" data-ref="${esc(x.r)}" data-desde="${f}|${x.k}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${i.importante ? '★ ' : ''}${esc(i.titulo)}</div>${corto ? '' : `<div class="bm">${esc(i.proy || i.meta || "")}</div>`}${x.k === 'hecho' ? '' : '<i class="rz" title="Estira para dar más o menos tiempo"></i>'}</div>`;
+  }
+  if(f === hoy()){ const n = new Date(); const m = n.getHours() * 60 + n.getMinutes(); if(m >= base && m <= fin) g += `<div class="hAhora" style="top:${Y(m)}px"></div>`; }
+  return `<div class="colAg horario"><div class="cabCol"><b>Horario</b><span>${plan ? durTxt(plan) + " planificadas" : "arrastra aquí una tarea"}</span></div>${sinHoraEv.map(evt).join("")}<button class="suelta" data-suelta="${f}|sinhora">+ tarea suelta</button><div class="hGrid" id="hGrid" data-f="${f}" style="height:${Y(fin) + 14}px">${g}<div class="hGuia" id="hGuia"></div></div></div>`;
+}
+let hAgarre = 0;
+function instalarHorario(el, f){
+  const grid = el.querySelector("#hGrid"); if(!grid) return; const guia = grid.querySelector("#hGuia"); const base = HOR.h0 * 60;
+  const minDe = (clientY, off) => { const r = grid.getBoundingClientRect(); const m = base + (clientY - r.top - off) / HOR.px; return Math.max(base, Math.min(HOR.h1 * 60 - HOR.paso, Math.round(m / HOR.paso) * HOR.paso)); };
+  el.querySelectorAll(".pos[data-ref]").forEach(p => p.addEventListener("dragstart", (e) => { hAgarre = p.classList.contains("blk") ? (e.clientY - p.getBoundingClientRect().top) : 12; }));
+  grid.addEventListener("dragover", (e) => { e.preventDefault(); e.stopPropagation(); const m = minDe(e.clientY, hAgarre); guia.style.display = "block"; guia.style.top = Math.round((m - base) * HOR.px) + "px"; guia.textContent = fmtMin(m); });
+  grid.addEventListener("dragleave", (e) => { if(!grid.contains(e.relatedTarget)) guia.style.display = "none"; });
+  grid.addEventListener("drop", (e) => { e.preventDefault(); e.stopPropagation(); guia.style.display = "none"; const ref = e.dataTransfer.getData("text/plain"); if(!ref || !refInfo(ref)) return;
+    const m = minDe(e.clientY, hAgarre); const q = horaDe(f, ref); const snap = foto(); if(!ponerHora(f, ref, m, q ? q.dur : 60)) return; guardar(); render(); toast(rangoTxt(horaDe(f, ref)), snap); });
+  grid.querySelectorAll(".blk .rz").forEach(z => { const b = z.parentElement;
+    z.addEventListener("click", (e) => e.stopPropagation());
+    z.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); b.draggable = false; z.setPointerCapture(e.pointerId); const ini = +b.dataset.ini; let dur = +b.dataset.dur; const y0 = e.clientY, d0 = dur;
+      const mover = (ev) => { dur = Math.max(HOR.paso, Math.round((d0 + (ev.clientY - y0) / HOR.px) / HOR.paso) * HOR.paso); b.style.height = Math.max(22, Math.round(dur * HOR.px) - 2) + "px"; const bh = b.querySelector(".bh"); if(bh) bh.innerHTML = rangoTxt({ ini, dur }) + " <span>· " + durTxt(dur) + "</span>"; };
+      const soltar = () => { z.removeEventListener("pointermove", mover); z.removeEventListener("pointerup", soltar); z.removeEventListener("pointercancel", soltar); b.draggable = true; if(dur === d0) return; const snap = foto(); ponerHora(f, b.dataset.ref, ini, dur); guardar(); render(); toast(durTxt(dur), snap); };
+      z.addEventListener("pointermove", mover); z.addEventListener("pointerup", soltar); z.addEventListener("pointercancel", soltar); });
+  });
+  const ah = grid.querySelector(".hAhora, .blk"); const col = grid.closest(".colAg"); if(col && !col.dataset.visto){ col.dataset.visto = "1"; }
+}

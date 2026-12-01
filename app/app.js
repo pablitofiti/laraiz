@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.3.1";
+const VERSION = "v3.4.0";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -240,8 +240,8 @@ function refInfo(ref){
   return { tipo:"nodo", titulo:n.titulo, esp:e && e.id, meta:(n.tipo === "paso" ? r.slice(-1)[0] : r[0]) || "", plazo:n.plazo || "", hecho:n.estado === "hecho", importante:n.importante, disp:n.estado === "disponible", arch:!!archivadoEf(n), c: colorNodo(ref), rutaTxt: r.join(" › "), pin: !!n.pin, proy: r.length >= 2 ? r[1] : (r[0] || "") };
 }
 function dondeEsta(ref, f){ const d = diaLeer(f); for(const k of ["manana","tarde","sinhora","hecho"]) if((d[k]||[]).includes(ref)) return k; return null; }
-function quitarDeDia(f, ref){ const d = datos.agenda[f]; if(!d) return; for(const k of ["manana","tarde","sinhora","hecho"]) if(d[k]) d[k] = d[k].filter(x => x !== ref); if(d.movido) delete d.movido[ref]; }
-function reemplazarRef(f, viejo, nuevo){ const d = datos.agenda[f]; if(!d) return; for(const k of ["manana","tarde","sinhora","hecho"]) if(d[k]) d[k] = d[k].map(x => x === viejo ? nuevo : x); if(d.movido && d.movido[viejo]){ d.movido[nuevo] = d.movido[viejo]; delete d.movido[viejo]; } }
+function quitarDeDia(f, ref){ const d = datos.agenda[f]; if(!d) return; for(const k of ["manana","tarde","sinhora","hecho"]) if(d[k]) d[k] = d[k].filter(x => x !== ref); if(d.movido) delete d.movido[ref]; if(d.horas) delete d.horas[ref]; }
+function reemplazarRef(f, viejo, nuevo){ const d = datos.agenda[f]; if(!d) return; for(const k of ["manana","tarde","sinhora","hecho"]) if(d[k]) d[k] = d[k].map(x => x === viejo ? nuevo : x); if(d.movido && d.movido[viejo]){ d.movido[nuevo] = d.movido[viejo]; delete d.movido[viejo]; } if(d.horas && d.horas[viejo]){ d.horas[nuevo] = d.horas[viejo]; delete d.horas[viejo]; } }
 function completar(ref, f){
   const i = refInfo(ref); if(!i) return false;
   if(i.tipo === "nodo"){ if(i.hecho) return true; return marcarHecho(ref); }
@@ -261,7 +261,7 @@ function agendar(f, ref, franja){
   else if(antes === "hecho") descompletar(ref);
   // en los demás días: los de hoy en adelante se quitan; los pasados quedan como "movido" (historial)
   for(const [g, d] of Object.entries(datos.agenda)){ if(g === f) continue; const k = dondeEsta(ref, g); if(!k || k === "hecho") continue; if(g >= hoy()) quitarDeDia(g, ref); else { d.movido = d.movido || {}; d.movido[ref] = f; } }
-  quitarDeDia(f, ref); diaEsc(f)[franja].push(ref);
+  const hh = horaDe(f, ref); quitarDeDia(f, ref); const dd = diaEsc(f); dd[franja].push(ref); if(hh && franja !== "sinhora"){ dd.horas = dd.horas || {}; dd.horas[ref] = hh; }
   return true;
 }
 function desagendar(f, ref){ if(dondeEsta(ref, f) === "hecho") descompletar(ref); quitarDeDia(f, ref); }
@@ -473,7 +473,7 @@ function subpasosHtml(ref){
 function posit(ref, desde, extra){
   const i = refInfo(ref); if(!i) return ""; extra = extra || {};
   const dia = (g) => DCORTO[dow(g)] + " " + aFecha(g).getDate();
-  const etq = extra.limite ? `<span class="${i.plazo < hoy() ? 'rojo' : ''}">${textoLimite(i.plazo)}</span>` : extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
+  const etq = extra.limite ? `<span class="${i.plazo < hoy() ? 'rojo' : ''}">${textoLimite(i.plazo)}</span>` : (desde !== "pool" && !extra.movido && horaDe(desde.split("|")[0], ref)) ? `<span class="hh">${rangoTxt(horaDe(desde.split("|")[0], ref))}</span>` : extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
   return `<div class="pos ${i.hecho?'hecho':''} ${i.disp && desde !== "pool"?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${i.c || colorEsp(i.esp)}"><div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${desde === "pool" && i.rutaTxt ? esc(i.rutaTxt) : (i.proy ? `<b class="prj">${esc(i.proy)}</b>` + (i.meta && i.meta !== i.proy ? " › " + esc(i.meta) : "") : esc(i.meta))}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp && desde !== "pool"?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
 }
 function evt(e){ return `<div class="evt" data-evento="${e.fecha}">${e.hora?'<b>'+e.hora+'</b>':'<b>·</b>'}${esc(e.texto)}</div>`; }
@@ -511,21 +511,21 @@ function renderAgenda(){
   el.querySelectorAll("[data-semdia]").forEach(x => x.onclick = () => { agFecha = x.dataset.semdia; agModo = "dia"; renderAgenda(); });
   el.querySelectorAll("[data-suelta]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const t = prompt("Tarea suelta"); if(!t || !t.trim()) return; const [f, fr] = b.dataset.suelta.split("|"); const esp = espacios().find(x => !ocultos.has(x.id)) || espacios()[0]; const ta = nuevaTarea(t.trim(), esp.id); agendar(f, "tarea:" + ta.id, fr); guardar(); render(); });
   instalarArrastreAgenda(el);
+  if(agModo === "dia") instalarHorario(el, agFecha);
 }
 function renderDia(f){
   const d = diaLeer(f); const enDia = conSubpasos(new Set(["manana","tarde","sinhora","hecho"].flatMap(k => d[k]||[])));
   const conteo = {}; for(const x of planDe(f)){ const i = refInfo(x.ref); if(i && i.esp) conteo[i.esp] = (conteo[i.esp]||0) + 1; }
-  const evs = eventosDe(f); const evM = evs.filter(e => !e.hora || e.hora < "14:00"), evT = evs.filter(e => e.hora && e.hora >= "14:00");
+  const evs = eventosDe(f);
   const lista = (k) => (d[k]||[]).filter(r => visibleRef(r, f)).map(r => posit(r, f + "|" + k, { movido: (d.movido||{})[r] })).join("");
-  const sinhora = (d.sinhora||[]).filter(r => visibleRef(r, f));
+  const sinH = ["manana","tarde","sinhora"].flatMap(k => (d[k]||[]).filter(r => visibleRef(r, f) && !horaDe(f, r)).map(r => ({ r, k })));
   const tot = planDe(f).length, hechas = (d.hecho||[]).filter(r => visibleRef(r, f)).length;
   const lims = limitesDe(f); for(const r of conLimite()) enDia.add(r.ref);
   let h = chipsEspacios(conteo);
   if(lims.length) h += `<div class="limBand"><div class="cabCol"><b>Con fecha límite</b><span>${lims.length}</span></div><div class="limFila">${lims.map(r => posit(r, "pool", { limite:true })).join("")}</div></div>`;
   h += `<div class="tableroDia">`;
-  h += `<div class="colAg pool" data-drop="pool">${sinhora.length ? `<div class="cabCol"><b>Para este día</b><span>${sinhora.length} sin hora</span></div><div data-drop="${f}|sinhora" style="display:flex;flex-direction:column;gap:7px">${lista("sinhora")}</div><div style="height:10px"></div>` : ''}${poolHtml(enDia, true)}</div>`;
-  h += `<div class="colAg manana" data-drop="${f}|manana"><div class="cabCol"><b>Mañana</b><span>${(d.manana||[]).length}</span></div>${evM.map(evt).join("")}${lista("manana")}<button class="suelta" data-suelta="${f}|manana">+ tarea suelta</button><div class="huecoDrop">ARRASTRA AQUÍ</div></div>`;
-  h += `<div class="colAg tarde" data-drop="${f}|tarde"><div class="cabCol"><b>Tarde</b><span>${(d.tarde||[]).length}</span></div>${evT.map(evt).join("")}${lista("tarde")}<button class="suelta" data-suelta="${f}|tarde">+ tarea suelta</button><div class="huecoDrop">ARRASTRA AQUÍ</div></div>`;
+  h += `<div class="colAg pool" data-drop="pool">${sinH.length ? `<div class="cabCol"><b>Para este día</b><span>${sinH.length} sin hora</span></div><div data-drop="${f}|sinhora" style="display:flex;flex-direction:column;gap:7px">${sinH.map(x => posit(x.r, f + "|" + x.k, { movido: (d.movido||{})[x.r], franja: x.k === "sinhora" ? null : x.k })).join("")}</div><div style="height:10px"></div>` : ''}${poolHtml(enDia, true)}</div>`;
+  h += horarioHtml(f, evs);
   h += `<div class="colAg hecho" data-drop="${f}|hecho"><div class="cabCol"><b>Hecho</b><span>${hechas}/${tot}</span></div>${lista("hecho")}<div class="huecoDrop">SUELTA LO TERMINADO</div></div>`;
   return h + `</div>`;
 }
@@ -539,6 +539,7 @@ function renderSemana(f){
   for(const g of dias){
     const d = diaLeer(g); const pasado = g < h0, esHoy = g === h0, finde = dow(g) >= 5;
     const items = ["manana","tarde","sinhora","hecho"].flatMap(k => (d[k]||[]).filter(r => visibleRef(r, g)).map(r => ({ r, k })));
+    const rk = (x) => { if(x.k === "hecho") return 5000; const q = horaDe(g, x.r); return q ? q.ini : (x.k === "manana" ? 839 : x.k === "tarde" ? 1300 : 1400); }; items.sort((a,b) => rk(a) - rk(b));
     const hechas = items.filter(x => x.k === "hecho").length; totT += items.length; totH += hechas;
     for(const x of items){ const i = refInfo(x.r); const e = i.esp || "_"; porEsp[e] = porEsp[e] || [0,0]; porEsp[e][0]++; if(x.k === "hecho") porEsp[e][1]++; }
     const cuerpo = eventosDe(g).map(evt).join("") + limitesDe(g).map(tiraLimite).join("") + items.map(x => posit(x.r, g + "|" + x.k, { franja: x.k === "hecho" ? null : x.k, movido: (d.movido||{})[x.r] })).join("");
@@ -570,6 +571,7 @@ function menuPosit(ref, desde, ancla){
   let h = `<div class="t">${esc(i.titulo).slice(0,60)}</div>`;
   if(f){ h += `<div class="t">${mayus(fechaLarga(f))}</div>` + ["manana","tarde","sinhora","hecho"].filter(k => k !== franjaAct).map(k => `<button data-a="fr|${f}|${k}">${k === "hecho" ? "Hecho ✓" : mayus(FRANJA[k])}</button>`).join(""); if(franjaAct) h += `<button data-a="quitar|${f}">Quitar del día</button>`; }
   const l = lunesDe(agFecha); h += `<div class="t">Llevar a un día</div><div class="fila">${[0,1,2,3,4,5,6].map(k => { const g = sumar(l,k); return `<button data-a="fr|${g}|sinhora" title="${fechaLarga(g)}">${DCORTO[k]} ${aFecha(g).getDate()}</button>`; }).join("")}</div>`;
+  if(f && !i.hecho){ const q = horaDe(f, ref); h += `<button data-a="hora|${f}">${q ? "Hora: " + rangoTxt(q) + "…" : "Poner hora…"}</button>` + (q ? `<button data-a="sinhora|${f}">Quitar la hora</button>` : ""); }
   if(i.tipo !== "band") h += `<button data-a="plazo">${i.plazo ? "Fecha límite: " + fechaCorta(i.plazo) + "…" : "Poner fecha límite…"}</button>`;
   if(i.tipo === "nodo" && !i.hecho) h += `<button data-clip="${esc(ref)}">${i.pin ? "📎 Quitar de Por hacer" : "📎 Agendar (que salga en Por hacer)"}</button>`;
   if(i.tipo === "nodo") h += `<button data-a="abrir">Abrir en el árbol</button>`; else if(i.tipo === "band") h += `<button data-a="band">Procesar en la bandeja</button>`; else h += `<button data-a="tarea">Editar tarea</button>`;
@@ -579,6 +581,8 @@ function menuPosit(ref, desde, ancla){
   m.querySelectorAll("[data-a]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const [a, g, fr] = b.dataset.a.split("|"); m.remove();
     if(a === "fr"){ const snap = foto(); if(agendar(g, ref, fr)){ guardar(); render(); toast(fr === "hecho" ? "Hecho" : "Planificado: " + fechaCorta(g) + " · " + FRANJA[fr], snap); } }
     if(a === "quitar"){ const snap = foto(); desagendar(g, ref); guardar(); render(); toast("Quitado del día", snap); }
+    if(a === "hora"){ const q = horaDe(g, ref); const v = prompt("Hora y duración. Ejemplos:  9-10:20   ·   9:00 1h20   ·   16:30 45", q ? rangoTxt(q).replace("–", "-") : ""); if(v === null) return; const ph = parseHoraTxt(v); if(!ph){ toast("No entiendo esa hora"); return; } const snap = foto(); if(ponerHora(g, ref, ph.ini, ph.dur)){ guardar(); render(); toast(rangoTxt(ph) + " · " + durTxt(ph.dur), snap); } }
+    if(a === "sinhora"){ const snap = foto(); const dq = datos.agenda[g]; if(dq && dq.horas) delete dq.horas[ref]; guardar(); render(); toast("Sin hora", snap); }
     if(a === "plazo"){ const v = prompt("Fecha límite: sábado, mañana, 12/12…  (vacío para quitarla)", i.plazo ? i.plazo.split("-").reverse().slice(0,2).join("/") : ""); if(v === null) return; const snap = foto(); const o = i.tipo === "tarea" ? tarea(ref.slice(6)) : nodo(ref); if(!v.trim()) delete o.plazo; else { const pf = parsePlazo(v); if(!pf){ toast("No entiendo esa fecha"); return; } o.plazo = pf; } guardar(); render(); toast(o.plazo ? "Límite: " + fechaLarga(o.plazo) : "Sin fecha límite", snap); }
     if(a === "abrir") abrir(ref); if(a === "band") abrirBandeja(ref.slice(5)); if(a === "tarea") abrirTarea(ref.slice(6)); });
   setTimeout(() => document.addEventListener("click", () => m.remove(), { once:true }), 0);
@@ -958,7 +962,7 @@ OPERACIONES (campos exactos):
 - {"op":"anotar_calendario","fecha":"YYYY-MM-DD","hora":"HH:MM","texto":"...","nodo":"<id opcional>"}
 - {"op":"capturar","texto":"..."}  {"op":"procesar_bandeja","id":"<id bandeja>","accion":"paso|cuadro|tarea|calendario|nota|algundia|archivar","arg":"<id de cuadro/raíz/espacio, o fecha>"}
 - {"op":"tarea","titulo":"...","espacio":"<id de espacio>","fecha":"YYYY-MM-DD","franja":"manana|tarde|sinhora","plazo":"YYYY-MM-DD"}  (tarea suelta; con fecha queda ya en la pizarra de ese día)
-- {"op":"agendar","ref":"<ref>","fecha":"YYYY-MM-DD","franja":"manana|tarde|sinhora"}  {"op":"desagendar","ref":"<ref>","fecha":"YYYY-MM-DD"}
+- {"op":"agendar","ref":"<ref>","fecha":"YYYY-MM-DD","franja":"manana|tarde|sinhora","hora":"HH:MM","min":60}  (hora y min son opcionales: con ellos la tarea queda como bloque en el horario del día; deja huecos libres para descansos)  {"op":"desagendar","ref":"<ref>","fecha":"YYYY-MM-DD"}
 - {"op":"revision","texto":"..."}  (cierra la revisión semanal con esa línea)
 Para referirte a algo que creas en la misma respuesta usa "nuevo:<titulo>" (o "nuevo:<nombre>" para un espacio) en cuadro, raiz, espacio o ref.
 
@@ -1072,7 +1076,7 @@ function aplicar(cambios){
       case "capturar": capturar(o.texto); break;
       case "procesar_bandeja": if(!procesar(o.id, o.accion, res(o.arg))) throw 0; break;
       case "tarea": { if(!o.titulo) throw 0; const esp = res(o.espacio); const t = nuevaTarea(o.titulo, espacio(esp) ? esp : espacioSel); nuevos["nuevo:" + o.titulo] = "tarea:" + t.id; if(/^\d{4}-\d\d-\d\d$/.test(o.plazo||"")) t.plazo = o.plazo; if(o.fecha) agendar(o.fecha, "tarea:" + t.id, FRANJA[o.franja] && o.franja !== "hecho" ? o.franja : "sinhora"); break; }
-      case "agendar": { const ref = res(o.ref); if(!agendar(o.fecha, ref, FRANJA[o.franja] ? o.franja : "sinhora")) throw 0; break; }
+      case "agendar": { const ref = res(o.ref); const ph = o.hora ? parseHoraTxt(String(o.hora) + (o.min ? " " + (+o.min) : "")) : null; if(ph){ if(!ponerHora(o.fecha, ref, ph.ini, ph.dur)) throw 0; } else if(!agendar(o.fecha, ref, FRANJA[o.franja] ? o.franja : "sinhora")) throw 0; break; }
       case "desagendar": desagendar(o.fecha, res(o.ref)); break;
       case "revision": datos.revisiones.unshift({ fecha: hoy(), texto: o.texto }); datos.ultimaRevision = hoy(); break;
       default: if(!aplicarExtra(o, res, nuevos)) throw 0;

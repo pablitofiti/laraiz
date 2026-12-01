@@ -31,8 +31,11 @@ Las carpetas no convencieron. Vuelta al comportamiento de la 3.2.0.
 ## 3.3 — publicada el 1 dic
 Clip «Agendar»: en Por hacer solo sale lo que Pablo marca (más sueltas y bandeja), con su ruta.
 
-## 3.4 (en recogida)
-- **Horas en las tareas del día.** Poder decir «esta tarea dura una hora, de 9 a 10». Opciones: (A) hora y duración escritas en la tarjeta, manteniendo las columnas Mañana/Tarde y ordenando por hora, con la suma de horas del día arriba; (B) el Día como horario de 8 a 21 con las tareas como bloques que se arrastran y se estiran, tipo Google Calendar; (C) solo duración estimada, sin hora fija, y la app suma. Recomendación: A ahora (con la suma) y B más adelante si lo usa a diario. Atajo al escribir: «planos 9-10» o «planos 9:30 1h». Pendiente de que Pablo elija.
+## 3.4 — publicada el 1 dic
+El Día como horario (opción B): bloques con hora y duración, arrastrar, estirar, «Poner hora…».
+
+## 3.5 (en recogida)
+- (vacío)
 
 ## Ideas aparcadas
 - Cambios de Claude como tarjetas con casilla (opción B del chat) y Claude integrado en cada pantalla (opción D).
