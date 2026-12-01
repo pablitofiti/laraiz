@@ -187,3 +187,9 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - **Las citas se crean en la Agenda**: «+ cita» encima del horario del Día, o doble toque en una hora → «+ Cita…». Escribes el nombre y eliges hora y duración con la ruleta; una reunión ya puede durar hora y media.
 - **Tocar una cita** (en Día o Semana) abre su menú: cambiar hora, cambiar nombre o borrarla.
 - En la Bandeja, «→ cita en la agenda» sustituye a «→ calendario».
+
+
+### Novedades 3.5.6
+
+- **Tira de la semana en el Día.** En lugar de las flechas, arriba salen L M X J V S D con su número; el día que estás viendo va en negro y hoy lleva un recuadro. Pulsa un día para ir a él. Un punto amarillo indica que ese día tiene tareas pendientes, y verde que está todo hecho.
+- Las flechitas ‹ › de los extremos cambian de semana, y «Hoy» aparece cuando no estás en el día de hoy.

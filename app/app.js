@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.5.5";
+const VERSION = "v3.5.6";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -496,8 +496,8 @@ function renderAgenda(){
   else if(agModo === "semana"){ const l = lunesDe(agFecha); titulo = "Semana " + semanaISO(agFecha); sub = fechaCorta(l) + " – " + fechaCorta(sumar(l,6)) + " · " + aFecha(l).getFullYear(); paso = 7; }
   else { const d = aFecha(agFecha); titulo = mayus(MESES[d.getMonth()]); sub = String(d.getFullYear()); paso = 0; }
   let h = `<div class="agCab"><div class="agIzq"><div><div class="sub">${sub}</div><h2>${titulo}</h2></div>
-    <span class="seg grande"><button data-modo="dia" class="${agModo==='dia'?'on':''}">Día</button><button data-modo="semana" class="${agModo==='semana'?'on':''}">Semana</button><button data-modo="mes" class="${agModo==='mes'?'on':''}">Mes</button></span></div><div class="acciones">
-    <button class="btn sec" data-nav="-1" title="Anterior">◀</button><button class="btn sec" data-nav="0">Hoy</button><button class="btn sec" data-nav="1" title="Siguiente">▶</button>
+    <span class="seg grande"><button data-modo="dia" class="${agModo==='dia'?'on':''}">Día</button><button data-modo="semana" class="${agModo==='semana'?'on':''}">Semana</button><button data-modo="mes" class="${agModo==='mes'?'on':''}">Mes</button></span>${agModo === "dia" ? tiraSemana(agFecha) : ""}</div><div class="acciones">
+    ${agModo === "dia" ? "" : `<button class="btn sec" data-nav="-1" title="Anterior">◀</button><button class="btn sec" data-nav="0">Hoy</button><button class="btn sec" data-nav="1" title="Siguiente">▶</button>`}
     ${agModo !== "mes" ? `<button class="btn" id="bPlanificar">✦ Planifícame ${agModo==='dia'?'el día':'la semana'}</button>` : ''}</div></div>`;
   const restos = null; // lo pendiente de días anteriores se arrastra solo (arrastrarPendientes)
   if(restos) h += `<div class="banner">El ${fechaLarga(restos.f)} quedaron <b>${restos.p.length}</b> sin hacer.<button class="btn" id="bArrastrar">Pasarlas a hoy</button></div>`;
@@ -505,6 +505,8 @@ function renderAgenda(){
   el.innerHTML = h;
   el.querySelectorAll("[data-modo]").forEach(b => b.onclick = () => { agModo = b.dataset.modo; try{ localStorage.setItem("raiz.agmodo", agModo); }catch(e){} renderAgenda(); });
   el.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { const k = +b.dataset.nav; if(k === 0) agFecha = h0; else if(agModo === "mes"){ const d = aFecha(agFecha); agFecha = fechaStr(new Date(d.getFullYear(), d.getMonth()+k, 1)); } else agFecha = sumar(agFecha, k*paso); renderAgenda(); });
+  el.querySelectorAll("[data-irdia]").forEach(b => b.onclick = () => { agFecha = b.dataset.irdia; renderAgenda(); });
+  el.querySelectorAll("[data-sem]").forEach(b => b.onclick = () => { agFecha = b.dataset.sem === "0" ? h0 : sumar(agFecha, 7 * (+b.dataset.sem)); renderAgenda(); });
   el.querySelectorAll("[data-filtro]").forEach(c => c.onclick = () => { const id = c.dataset.filtro; if(ocultos.has(id)) ocultos.delete(id); else ocultos.add(id); renderAgenda(); });
   const bp = $("#bPlanificar"); if(bp) bp.onclick = () => planificarConClaude(agModo);
   const ba = $("#bArrastrar"); if(ba) ba.onclick = () => { const snap = foto(); for(const x of restos.p) agendar(h0, x.ref, x.franja); guardar(); render(); toast(restos.p.length + " pasadas a hoy", snap); };

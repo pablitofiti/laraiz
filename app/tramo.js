@@ -584,3 +584,10 @@ function menuCita(ev, ancla){
     if(o === "del"){ datos.eventos = datos.eventos.filter(x => x.id !== ev.id); guardar(); render(); toast("Cita borrada", snap); } });
   setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }), 0);
 }
+
+
+/* ---------- 3.5.6 · tira de la semana en el Día: L M X J V S D con su número ---------- */
+function tiraSemana(f){ const l = lunesDe(f), h = hoy(); const L = ["L","M","X","J","V","S","D"]; const enSem = h >= l && h <= sumar(l, 6);
+  return `<div class="semTira"><button class="fl" data-sem="-1" title="Semana anterior" aria-label="Semana anterior">‹</button>` + L.map((x, k) => { const g = sumar(l, k); const p = planDe(g); const pend = p.filter(y => y.franja !== "hecho").length;
+    return `<button class="d ${g === f ? 'sel' : ''} ${g === h ? 'hoy' : ''} ${k >= 5 ? 'finde' : ''}" data-irdia="${g}" title="${mayus(fechaLarga(g))}"><small>${x}</small><b>${aFecha(g).getDate()}</b><i class="${pend ? 'on' : (p.length ? 'ok' : '')}"></i></button>`; }).join("") +
+    `<button class="fl" data-sem="1" title="Semana siguiente" aria-label="Semana siguiente">›</button>${enSem && f === h ? "" : `<button class="hoyB" data-sem="0">Hoy</button>`}</div>`; }
