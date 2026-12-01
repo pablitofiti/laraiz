@@ -103,3 +103,12 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - Arreglado: el menú ··· de la ficha se abría detrás de la ventana y no se veía. Ahora aparece encima.
 - **Paralelo para toda la rama.** «Todo en paralelo» (menú ··· de una raíz, un cuadro o un paso con subpasos) abre de una vez todo lo que cuelga de él: ramas y tareas, sin bloqueos. Lo nuevo que añadas dentro nace ya abierto. «Volver a cadena» lo deshace para esa rama.
 - **Convertir en raíz.** En el menú ··· de un cuadro. Lo sube de nivel con todo lo que lleva dentro: sus pasos pasan a ser cuadros (tarjetas en su columna) y lo demás se queda igual.
+
+
+### Novedades 3.2
+
+- **La pestaña «Hoy» ahora es «Agenda»** y abre en **Semana** (en el móvil, en Día). Recuerda la última vista que usaste. Los botones Día / Semana / Mes son grandes y están junto al título.
+- **Fechas límite que se ven solas.** Una tarea con fecha límite aparece cada día de la semana anterior a ese día, sin arrastrarla: en Día, en una franja «Con fecha límite» arriba; en Semana y Mes, como una barra de color que cruza los días hasta el límite. Si quieres que salga desde antes, ponle «Inicio» en su ficha. Al marcarla hecha desaparece; si se pasa, sale hoy en rojo como vencida.
+- **Poner el límite al escribir**: `entregar planos >sábado`, `>mañana`, `>12/12`, `>15`. Vale en pasos, cuadros y tareas sueltas. También desde el menú de la tarea («Poner fecha límite…») y, en las tareas sueltas, en su ficha.
+- **Mes con las tareas escritas y en color** (el de su raíz). Hechas, tachadas. Hasta cinco por día y «+N más». Puedes arrastrar una tarea a otro día.
+- **Sin sugerencias del navegador** al escribir en los campos de la app.

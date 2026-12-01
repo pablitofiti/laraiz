@@ -341,3 +341,39 @@ function renderEtiquetasAjustes(){
   el.querySelectorAll("[data-enom]").forEach(x => x.onchange = () => { const e = datos.etiquetas[+x.dataset.enom]; const n = limpiaEtq(x.value); if(!n || n === e.nombre || etiqueta(n)){ render(); return; } for(const o of todosConEtq()) if(o.etq) o.etq = o.etq.map(t => t === e.nombre ? n : t); e.nombre = n; guardar(); render(); });
   el.querySelectorAll("[data-edel]").forEach(x => x.onclick = () => { const e = datos.etiquetas[+x.dataset.edel]; const snap = foto(); for(const o of todosConEtq()) if(o.etq){ o.etq = o.etq.filter(t => t !== e.nombre); if(!o.etq.length) delete o.etq; } datos.etiquetas.splice(+x.dataset.edel, 1); if(bandejaEtq === e.nombre) bandejaEtq = null; if(notaEtq === e.nombre) notaEtq = null; guardar(); render(); toast("Etiqueta eliminada", snap); });
 }
+
+
+/* ---------- 3.2 · fechas límite y agenda ---------- */
+function modoAgenda(){ let m = null; try{ m = localStorage.getItem("raiz.agmodo"); }catch(e){} if(m === "dia" || m === "semana" || m === "mes") return m; return window.matchMedia && matchMedia("(max-width:720px)").matches ? "dia" : "semana"; }
+function parsePlazo(v){
+  v = String(v||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); if(!v) return null; const h = hoy();
+  if(v === "hoy") return h; if(v === "manana") return sumar(h, 1); if(v === "pasado") return sumar(h, 2);
+  const ds = ["lunes","martes","miercoles","jueves","viernes","sabado","domingo"]; const k = ds.findIndex(d => d === v || (v.length >= 2 && d.startsWith(v)));
+  if(k >= 0){ const n = (k - dow(h) + 7) % 7; return sumar(h, n); }
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if(m) return validaF(+m[1], +m[2], +m[3]);
+  m = v.match(/^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?$/);
+  if(m){ let y = m[3] ? +m[3] : aFecha(h).getFullYear(); if(y < 100) y += 2000; let f = validaF(y, +m[2], +m[1]); if(f && !m[3] && f < h) f = validaF(y + 1, +m[2], +m[1]); return f; }
+  m = v.match(/^(\d{1,2})$/);
+  if(m){ const d = aFecha(h); let f = validaF(d.getFullYear(), d.getMonth() + 1, +m[1]); if(!f || f < h){ const d2 = new Date(d.getFullYear(), d.getMonth() + 1, 1); f = validaF(d2.getFullYear(), d2.getMonth() + 1, +m[1]); } return f; }
+  return null;
+}
+function validaF(y, m, d){ const x = new Date(y, m - 1, d, 12); return (x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d) ? fechaStr(x) : null; }
+/* «entregar planos >sábado» → título limpio + plazo */
+function sacarPlazo(texto){ let plazo = null; const limpio = String(texto||"").replace(/(^|\s)>\s?([\p{L}\d\/.-]{1,12})(?=\s|$)/u, (mm, a, b) => { const f = parsePlazo(b); if(!f) return mm; plazo = f; return a; }).replace(/\s{2,}/g, " ").trim(); return { texto: limpio, plazo }; }
+function conLimite(){
+  const out = [];
+  for(const n of datos.nodos) if((n.tipo === "paso" || n.tipo === "cuadro") && n.plazo && n.estado !== "hecho" && vivo(n)) out.push({ ref: n.id, plazo: n.plazo, ini: n.inicio || "" });
+  for(const t of datos.tareas) if(t.plazo && !t.hecho) out.push({ ref: "tarea:" + t.id, plazo: t.plazo, ini: "" });
+  return out.sort((a,b) => a.plazo.localeCompare(b.plazo) || a.ref.localeCompare(b.ref));
+}
+/* qué tareas con límite se ven el día g: cada día de la semana previa al límite (o desde su «inicio» si lo tiene); vencidas, hoy */
+function limitesDe(g){
+  const h = hoy(); if(g < h) return [];
+  return conLimite().filter(x => { const k = dondeEsta(x.ref, g); if(k && !(diaLeer(g).movido||{})[x.ref]) return false; if(!visibleRef(x.ref, g)) return false;
+    if(x.plazo < h) return g === h; return g <= x.plazo && g >= (x.ini || sumar(x.plazo, -6)); }).map(x => x.ref);
+}
+function textoLimite(p){ const n = Math.round((aFecha(p) - aFecha(hoy())) / 864e5); if(n < 0) return "venció hace " + (-n) + (n === -1 ? " día" : " días"); if(n === 0) return "vence hoy"; if(n === 1) return "vence mañana"; return (n < 7 ? DIAS[dow(p)] : fechaCorta(p)) + " · quedan " + n + " días"; }
+function tiraLimite(ref){ const i = refInfo(ref); if(!i) return ""; const venc = i.plazo < hoy();
+  return `<div class="pos tira lim ${venc ? 'venc' : ''}" draggable="true" data-ref="${esc(ref)}" data-desde="pool" style="--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${textoLimite(i.plazo)}">${venc ? '⚠ ' : ''}${esc(i.titulo)}<small>${venc ? 'vencida' : '→ ' + DCORTO[dow(i.plazo)] + ' ' + aFecha(i.plazo).getDate()}</small></div>`; }
+/* sin sugerencias del navegador en los campos de escritura */
+document.addEventListener("focusin", (e) => { const t = e.target; if(t && t.matches && t.matches("input:not([type=date]):not([type=password]):not([type=checkbox]):not([type=color]):not([type=file]), textarea") && t.getAttribute("autocomplete") !== "off") t.setAttribute("autocomplete", "off"); }, true);
