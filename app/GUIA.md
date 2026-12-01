@@ -191,5 +191,11 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 
 ### Novedades 3.5.6
 
-- **Tira de la semana en el Día.** En lugar de las flechas, arriba salen L M X J V S D con su número; el día que estás viendo va en negro y hoy lleva un recuadro. Pulsa un día para ir a él. Un punto amarillo indica que ese día tiene tareas pendientes, y verde que está todo hecho.
+- **Tira de la semana en el Día.** En lugar de las flechas, arriba salen L M X J V S D con su número; el día que estás viendo va en negro y hoy lleva un recuadro. Pulsa un día para ir a él.
 - Las flechitas ‹ › de los extremos cambian de semana, y «Hoy» aparece cuando no estás en el día de hoy.
+
+
+### Novedades 3.5.7
+
+- El título del Día tiene ahora un ancho fijo: al cambiar de día (Hoy, Miércoles, Jueves…) los botones y la tira de la semana ya no se mueven.
+- La tira de la semana queda solo con la letra del día y el número, sin puntos.
