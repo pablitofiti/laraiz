@@ -167,3 +167,8 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - Las tareas del día sin hora (a la izquierda, «Para este día») llevan la misma casilla. Ahí arriba ves el total: «2/6 hechas».
 - **Lo pendiente se arrastra solo.** Al abrir la app un día nuevo, lo que quedó sin hacer aparece en «Para este día», sin hora y con la etiqueta «de ayer» (o «del sá 28»), para que lo recoloques. En el día anterior queda marcado como movida. Ya no sale el aviso de «Pasarlas a hoy».
 - No se arrastran las actividades ni las tareas repetidas.
+
+
+### Novedades 3.5.3
+
+- **Semana ordenada por hora.** En cada día, citas, actividades y tareas salen en un solo orden, de la más temprana a la más tarde. Debajo van las tareas sin hora y, al final, las barras de fecha límite.
