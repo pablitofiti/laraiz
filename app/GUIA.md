@@ -117,3 +117,11 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 ### Novedades 3.2.2
 
 - Se retira lo de las carpetas de la 3.2.1: «Por hacer» vuelve a funcionar como en la 3.2.0.
+
+
+### Novedades 3.3
+
+- **Tú decides qué sale en «Por hacer»: el clip 📎.** Del árbol ya no aparece nada por su cuenta. Marca con el clip la tarea que quieras tener a la vista y sale en Por hacer, tenga o no fecha, con su ruta debajo (MCPC › Waterfall › Instalaciones). Solo sale la que marcas: ni su carpeta ni las demás tareas de al lado.
+- El clip está en cada paso de la lista de una ficha, en el botón «Agendar» de la ficha, en las tarjetas del Árbol y en el menú de una tarea de la agenda.
+- Al marcar una tarea como hecha, el clip se quita solo. Para quitarlo a mano, vuelve a pulsarlo (o «Quitar de Por hacer» en su menú).
+- Las tareas sueltas y la bandeja siguen saliendo siempre. Lo que ya tenías puesto en un día no se toca.

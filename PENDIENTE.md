@@ -28,8 +28,11 @@ Sin sugerencias del navegador, fechas límite visibles cada día, pestaña Agend
 ## 3.2.1 retirada (1 dic) → 3.2.2
 Las carpetas no convencieron. Vuelta al comportamiento de la 3.2.0.
 
-## 3.3 (en recogida)
-- **«Por hacer» solo con lo que Pablo marque.** En vez de que la app decida qué sale, él marca cada tarea con un clip («Agendar» / «Para hacer») y solo esas aparecen en Por hacer, aunque no tengan fecha (cosas a largo plazo que quiere tener a la vista). La bandeja sigue saliendo como ahora. Por decidir: nombre e icono de la marca; dónde se pone (ficha, tarjeta del árbol, menú); si las tareas sueltas salen siempre; si al hacerla se quita sola la marca; y qué pasa la primera vez (¿todo desmarcado, o marcar lo que ahora está activo?).
+## 3.3 — publicada el 1 dic
+Clip «Agendar»: en Por hacer solo sale lo que Pablo marca (más sueltas y bandeja), con su ruta.
+
+## 3.4 (en recogida)
+- (vacío)
 
 ## Ideas aparcadas
 - Cambios de Claude como tarjetas con casilla (opción B del chat) y Claude integrado en cada pantalla (opción D).

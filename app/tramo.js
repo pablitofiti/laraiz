@@ -377,3 +377,10 @@ function tiraLimite(ref){ const i = refInfo(ref); if(!i) return ""; const venc =
   return `<div class="pos tira lim ${venc ? 'venc' : ''}" draggable="true" data-ref="${esc(ref)}" data-desde="pool" style="--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${textoLimite(i.plazo)}">${venc ? '⚠ ' : ''}${esc(i.titulo)}<small>${venc ? 'vencida' : '→ ' + DCORTO[dow(i.plazo)] + ' ' + aFecha(i.plazo).getDate()}</small></div>`; }
 /* sin sugerencias del navegador en los campos de escritura */
 document.addEventListener("focusin", (e) => { const t = e.target; if(t && t.matches && t.matches("input:not([type=date]):not([type=password]):not([type=checkbox]):not([type=color]):not([type=file]), textarea") && t.getAttribute("autocomplete") !== "off") t.setAttribute("autocomplete", "off"); }, true);
+
+
+/* ---------- 3.3 · clip «Agendar»: solo lo marcado sale en Por hacer ---------- */
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-clip]"); if(!b) return; e.preventDefault(); e.stopPropagation();
+  const n = nodo(b.dataset.clip); if(!n) return; const snap = foto(); if(n.pin) delete n.pin; else n.pin = true;
+  document.querySelectorAll(".menuPos").forEach(m => m.remove());
+  guardar(); render(); toast(n.pin ? "📎 En Por hacer: " + n.titulo : "Quitada de Por hacer", snap); }, true);
