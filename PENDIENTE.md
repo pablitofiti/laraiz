@@ -35,6 +35,7 @@ Clip «Agendar»: en Por hacer solo sale lo que Pablo marca (más sueltas y band
 El Día como horario (opción B): bloques con hora y duración, arrastrar, estirar, «Poner hora…».
 
 ## 3.5 (en recogida)
+- **Actividades en el horario (no son tareas).** Bloques que ocupan una hora del día con un color según la actividad (correr, comer, gimnasio, descanso…), sin casilla de hecho, sin salir en Por hacer y sin contar en «hechas». Propuesta: lista de actividades con nombre y color (en Ajustes, y creables al vuelo); se colocan arrastrando sobre un hueco vacío del horario o con «+ actividad»; se mueven y estiran igual que las tareas; se dibujan distinto (color lleno, rayado suave) para no confundirlas; opción de repetir (L-X-V 7:30, 45 min); el total del día separa «tareas» y «actividades». Sustituye a la propuesta de «repetidas con hora» para este uso.
 - **Tareas repetidas con hora fija** (propuesta, sin confirmar). Hoy una repetida solo dice mañana/tarde; añadirle hora y duración para que «Correr, L-X-V 7:30, 45 min» aparezca ya colocada en el horario. Y poder escribir la hora al crear una suelta: «correr 7:30 45».
 
 ## Ideas aparcadas
