@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.1.4";
+const VERSION = "v3.1.5";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -83,6 +83,7 @@ function activar(id){
   const p = n.padre && nodo(n.padre); if(p && p.tipo !== "objetivo" && p.estado !== "activo" && p.estado !== "hecho") p.estado = "activo";
   return true;
 }
+let autoCerrado = null;
 function marcarHecho(id, silencioso){
   const n = nodo(id); if(!n) return false;
   const pendientes = hijosVivos(id).filter(h => h.estado !== "hecho");
@@ -91,6 +92,13 @@ function marcarHecho(id, silencioso){
   const hs = hijosVivos(n.padre); const i = hs.findIndex(h => h.id === id);
   const sig = hs.slice(i+1).find(h => h.estado === "bloqueado");
   if(sig){ sig.estado = (n.tipo === "paso") ? "activo" : "disponible"; if(sig.estado === "activo") sig.activado = hoy(); if(!silencioso) toast((sig.estado === "activo" ? "Siguiente paso: " : "Desbloqueado: ") + sig.titulo); }
+  // al completar el último subpaso, la tarea principal se cierra sola (y pasa a Hecho si estaba en una pizarra)
+  const p = n.padre ? nodo(n.padre) : null;
+  if(p && p.estado !== "hecho" && (p.tipo === "paso" || p.tipo === "cuadro") && hs.length && hs.every(h => h.estado === "hecho")){
+    const planificado = datos.agenda && agendadoEn(p.id, "0000");
+    if(planificado){ agendar(hoy(), p.id, "hecho"); autoCerrado = p.titulo; }
+    else if(p.tipo === "paso"){ marcarHecho(p.id, true); autoCerrado = p.titulo; }
+  }
   return true;
 }
 function ponerParalelo(id, on){
@@ -547,7 +555,7 @@ function instalarArrastreAgenda(el){
     p.addEventListener("dragstart", (e) => { drag = { ref: p.dataset.ref, desde: p.dataset.desde }; p.classList.add("arrastrando"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag.ref); });
     p.addEventListener("dragend", () => { p.classList.remove("arrastrando"); el.querySelectorAll(".sobre").forEach(x => x.classList.remove("sobre")); drag = null; });
     p.addEventListener("click", (e) => { e.stopPropagation(); const sc = e.target.closest("[data-subcheck]");
-      if(sc){ const x = nodo(sc.dataset.subcheck); if(!x) return; const snap = foto(); if(x.estado === "hecho") reabrir(x.id); else if(x.estado === "bloqueado"){ toast("Está bloqueado: termina antes el anterior"); return; } else if(!marcarHecho(x.id)) return; guardar(); render(); if(x.estado === "hecho") toast("Hecho: " + x.titulo, snap); return; }
+      if(sc){ const x = nodo(sc.dataset.subcheck); if(!x) return; const snap = foto(); if(x.estado === "hecho") reabrir(x.id); else if(x.estado === "bloqueado"){ toast("Está bloqueado: termina antes el anterior"); return; } else { autoCerrado = null; if(!marcarHecho(x.id)) return; } guardar(); render(); if(x.estado === "hecho") toast(autoCerrado ? "Todo hecho: «" + autoCerrado + "» pasa a Hecho" : "Hecho: " + x.titulo, snap); autoCerrado = null; return; }
       menuPosit(p.dataset.ref, p.dataset.desde, p); });
   });
   el.querySelectorAll("[data-drop]").forEach(z => {
@@ -723,8 +731,8 @@ function renderPanel(){
   c.querySelectorAll("[data-e]").forEach(i => i.onchange = () => { editar(n.id, i.dataset.e, i.value.trim()); guardar(); render(); });
   c.querySelectorAll("[data-abrir]").forEach(p => p.onclick = (e) => { if(e.target.closest(".check,.x,.asa")) return; abrir(p.dataset.abrir); });
   c.querySelectorAll("[data-check]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const p = nodo(b.dataset.check); if(!p) return; const snap = foto();
-    if(p.estado === "hecho"){ reabrir(p.id); } else if(p.estado === "bloqueado"){ toast("Está bloqueado: termina antes el anterior"); return; } else { if(!marcarHecho(p.id)) return; }
-    guardar(); render(); if(p.estado === "hecho") toast("Hecho: " + p.titulo, snap); });
+    if(p.estado === "hecho"){ reabrir(p.id); } else if(p.estado === "bloqueado"){ toast("Está bloqueado: termina antes el anterior"); return; } else { autoCerrado = null; if(!marcarHecho(p.id)) return; }
+    guardar(); render(); if(p.estado === "hecho") toast(autoCerrado ? "Todo hecho: «" + autoCerrado + "» queda hecho" : "Hecho: " + p.titulo, snap); autoCerrado = null; });
   c.querySelectorAll("[data-x]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const snap = foto(); if(eliminar(b.dataset.x)){ guardar(); render(); toast("Eliminado", snap); } });
   let dragP = null; const lp = $("#listaPasos");
   lp.querySelectorAll(".paso").forEach(el => {

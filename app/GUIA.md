@@ -93,3 +93,6 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 ## 3.1.4 · Etiquetas en uso
 - Al etiquetar solo se sugieren las etiquetas que están en uso en algo activo (bandeja sin archivar, tareas pendientes, cuadros sin terminar, notas). Las antiguas reaparecen si escribes su nombre.
 - En Ajustes → Etiquetas, botón «Eliminar las que no se usan».
+
+## 3.1.5 · Cierre automático
+- Al marcar el último subpaso de una tarea, la tarea principal se marca hecha sola. Si estaba en la pizarra, pasa a la columna Hecho de hoy. Con Deshacer vuelve atrás.
