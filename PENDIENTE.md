@@ -23,7 +23,7 @@
 - Color por raíz desde su menú ···.
 
 ## 3.2 (en recogida)
-- (vacío)
+- - **Sin sugerencias al escribir un paso nuevo.** En «Nuevo paso…» de la ficha, al teclear una letra salen sugerencias de cosas escritas en otras raíces. No las pone la app: es el autocompletado del navegador, que recuerda lo tecleado en campos parecidos. Arreglo: `autocomplete="off"` en ese campo y en el resto de campos de alta rápida (nuevo cuadro, nueva raíz, captura, tarea, nota).
 
 ## Ideas aparcadas
 - Cambios de Claude como tarjetas con casilla (opción B del chat) y Claude integrado en cada pantalla (opción D).
