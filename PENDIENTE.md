@@ -25,6 +25,7 @@
 ## 3.2 (en recogida)
 - - **Sin sugerencias al escribir un paso nuevo.** En «Nuevo paso…» de la ficha, al teclear una letra salen sugerencias de cosas escritas en otras raíces. No las pone la app: es el autocompletado del navegador, que recuerda lo tecleado en campos parecidos. Arreglo: `autocomplete="off"` en ese campo y en el resto de campos de alta rápida (nuevo cuadro, nueva raíz, captura, tarea, nota).
 - **Tareas con fecha límite que se ven todos los días hasta ese día.** Si una tarea tiene límite el sábado, que aparezca en Hoy y en la Semana cada día desde hoy (o desde su «inicio») hasta el sábado, sin tener que arrastrarla día a día. Al marcarla hecha desaparece de los días que quedan. Pasado el límite, sigue saliendo marcada como vencida. Por decidir: (a) dónde sale, si en una franja propia «Con límite» arriba del día o mezclada en «Sin hora»; (b) poder poner el límite al crear la tarea, escribiendo p. ej. «entregar planos >sábado», además de en la ficha; (c) que valga también para tareas sueltas, que hoy no tienen plazo.
+- **La pestaña «Hoy» pasa a abrir en Semana.** Quiere ver lo general de un vistazo. Propuesta: una sola pestaña (no tres: el menú ya tiene nueve), que abra en Semana con el día de hoy resaltado y recuerde la última vista usada (Hoy / Semana / Mes). Nombre de la pestaña por decidir: «Semana» o «Agenda». En el móvil, mantener Hoy por defecto (la semana no cabe).
 
 ## Ideas aparcadas
 - Cambios de Claude como tarjetas con casilla (opción B del chat) y Claude integrado en cada pantalla (opción D).
