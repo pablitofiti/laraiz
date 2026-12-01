@@ -423,7 +423,7 @@ function horarioHtml(f, evs){
   const its = [];
   for(const k of ["manana","tarde","sinhora","hecho"]) for(const r of (d[k] || [])){ const q = horaDe(f, r); if(!q || !visibleRef(r, f)) continue; its.push({ r, k, ini: q.ini, dur: q.dur }); }
   const sinHoraEv = evs.filter(e => !e.hora);
-  for(const e of evs.filter(e => e.hora)){ const [a, b] = e.hora.split(":"); its.push({ ev: e, ini: (+a) * 60 + (+b || 0), dur: 60 }); }
+  for(const e of evs.filter(e => e.hora)){ const [a, b] = e.hora.split(":"); its.push({ ev: e, ini: (+a) * 60 + (+b || 0), dur: e.dur || 60 }); }
   for(const b of bloquesDe(f)) its.push({ blo: b, ini: b.ini, dur: b.dur });
   its.sort((a, b) => a.ini - b.ini || b.dur - a.dur);
   // carriles para lo que se solapa
@@ -435,13 +435,13 @@ function horarioHtml(f, evs){
   for(const x of its){
     const top = Y(Math.max(base, x.ini)), alto = Math.max(22, Math.round(x.dur * HOR.px) - 2); const izq = 100 * x.c / x.n, an = 100 / x.n; const corto = alto < 46;
     const pos = `top:${top}px;height:${alto}px;left:calc(54px + (100% - 62px) * ${(izq / 100).toFixed(4)});width:calc((100% - 62px) * ${(an / 100).toFixed(4)} - 4px)`;
-    if(x.ev){ g += `<div class="blk ev" data-evento="${x.ev.fecha}" style="${pos}"><div class="bh">${x.ev.hora}</div><div class="bt">${esc(x.ev.texto)}</div></div>`; continue; }
+    if(x.ev){ g += `<div class="blk ev ${corto ? 'corto' : ''}" data-evento="${x.ev.fecha}" data-evid="${x.ev.id}" style="${pos}" title="${esc(x.ev.texto)} · ${rangoTxt(x)}"><div class="bh">${rangoTxt(x)}</div><div class="bt">${esc(x.ev.texto)}</div></div>`; continue; }
     if(x.blo){ const a = actividad(x.blo.act) || { nombre: "Actividad", color: "#8a877f" }; g += `<div class="blk act ${corto ? 'corto' : ''}" data-blo="${x.blo.id}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${a.color}" title="${esc(a.nombre)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${esc(a.nombre)}</div><i class="rz" title="Estira para dar más o menos tiempo"></i></div>`; continue; }
     const i = refInfo(x.r); if(!i) continue;
     g += `<div class="pos blk ${x.k === 'hecho' ? 'hecho' : ''} ${corto ? 'corto' : ''}" draggable="true" data-ref="${esc(x.r)}" data-desde="${f}|${x.k}" data-ini="${x.ini}" data-dur="${x.dur}" style="${pos};--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${rangoTxt(x)} · ${durTxt(x.dur)}"><button class="chk ${x.k === 'hecho' ? 'on' : ''}" data-hchk="${esc(x.r)}" data-f="${f}" title="${x.k === 'hecho' ? 'Desmarcar' : 'Marcar hecha'}" aria-label="Hecha">✓</button><div class="bh">${rangoTxt(x)} <span>· ${durTxt(x.dur)}</span></div><div class="bt">${i.importante ? '★ ' : ''}${esc(i.titulo)}</div>${corto ? '' : `<div class="bm">${esc(i.proy || i.meta || "")}${limHeredTxt(x.r, f)}</div>`}${x.k === 'hecho' ? '' : '<i class="rz" title="Estira para dar más o menos tiempo"></i>'}</div>`;
   }
   if(f === hoy()){ const n = new Date(); const m = n.getHours() * 60 + n.getMinutes(); if(m >= base && m <= fin) g += `<div class="hAhora" style="top:${Y(m)}px"></div>`; }
-  return `<div class="colAg horario"><div class="cabCol"><b>Horario</b><span>${plan || planAct ? [plan ? durTxt(plan) + " de tareas" : "", planAct ? durTxt(planAct) + " de actividades" : ""].filter(Boolean).join(" · ") : "arrastra aquí una tarea"}</span></div>${sinHoraEv.map(evt).join("")}<div class="hBot"><button class="suelta" data-suelta="${f}|sinhora">+ tarea suelta</button><button class="suelta" id="bMasAct">+ actividad</button><span>o doble toque en una hora</span></div><div class="hGrid" id="hGrid" data-f="${f}" style="height:${Y(fin) + 14}px">${g}<div class="hGuia" id="hGuia"></div></div></div>`;
+  return `<div class="colAg horario"><div class="cabCol"><b>Horario</b><span>${plan || planAct ? [plan ? durTxt(plan) + " de tareas" : "", planAct ? durTxt(planAct) + " de actividades" : ""].filter(Boolean).join(" · ") : "arrastra aquí una tarea"}</span></div>${sinHoraEv.map(evt).join("")}<div class="hBot"><button class="suelta" data-suelta="${f}|sinhora">+ tarea suelta</button><button class="suelta" id="bMasAct">+ actividad</button><button class="suelta" id="bMasCita">+ cita</button><span>o doble toque en una hora</span></div><div class="hGrid" id="hGrid" data-f="${f}" style="height:${Y(fin) + 14}px">${g}<div class="hGuia" id="hGuia"></div></div></div>`;
 }
 let hAgarre = 0;
 function instalarHorario(el, f){
@@ -477,9 +477,10 @@ function instalarHorario(el, f){
   const aqui = (clientY) => { document.querySelectorAll(".hSel").forEach(x => x.remove()); const r = grid.getBoundingClientRect(); const m = Math.max(base, Math.min(HOR.h1 * 60 - 30, Math.floor((base + (clientY - r.top) / HOR.px) / 30) * 30));
     const sel = document.createElement("div"); sel.className = "hSel"; sel.style.top = Math.round((m - base) * HOR.px) + "px"; sel.style.height = Math.round(60 * HOR.px) + "px"; sel.textContent = fmtMin(m); grid.appendChild(sel);
     elegirActividad(sel, (act) => { sel.remove(); pedirHora(act.nombre, { ini: m, dur: 60 }, (ph) => { const snap = foto(); nuevoBloque(f, act.id, ph.ini, ph.dur); guardar(); render(); toast(act.nombre + " · " + rangoTxt(ph), snap); }); }, () => sel.remove(),
-      () => { sel.remove(); const tt = (prompt("Tarea suelta") || "").trim(); if(!tt) return; pedirHora(tt, { ini: m, dur: 60 }, (ph) => { const snap = foto(); const esp = espacios().find(x => !ocultos.has(x.id)) || espacios()[0]; const ta = nuevaTarea(tt, esp.id); ponerHora(f, "tarea:" + ta.id, ph.ini, ph.dur); guardar(); render(); toast(ta.titulo + " · " + rangoTxt(ph), snap); }); }); };
+      (que) => { sel.remove(); if(que === "cita"){ nuevaCita(f, m); return; } const tt = (prompt("Tarea suelta") || "").trim(); if(!tt) return; pedirHora(tt, { ini: m, dur: 60 }, (ph) => { const snap = foto(); const esp = espacios().find(x => !ocultos.has(x.id)) || espacios()[0]; const ta = nuevaTarea(tt, esp.id); ponerHora(f, "tarea:" + ta.id, ph.ini, ph.dur); guardar(); render(); toast(ta.titulo + " · " + rangoTxt(ph), snap); }); }); };
   grid.addEventListener("dblclick", (e) => { if(!vacio(e.target)) return; e.preventDefault(); aqui(e.clientY); });
   let toque = null; grid.addEventListener("pointerup", (e) => { if(e.pointerType === "mouse" || !vacio(e.target)) { toque = null; return; } const n = { t: Date.now(), x: e.clientX, y: e.clientY }; if(toque && n.t - toque.t < 380 && Math.abs(n.x - toque.x) < 28 && Math.abs(n.y - toque.y) < 28){ toque = null; aqui(e.clientY); } else toque = n; });
+  const bc = el.querySelector("#bMasCita"); if(bc) bc.onclick = (e) => { e.stopPropagation(); nuevaCita(f, horaSugerida(f)); };
   const ba = el.querySelector("#bMasAct"); if(ba) ba.onclick = (e) => { e.stopPropagation(); elegirActividad(ba, (act) => { pedirHora(act.nombre, { ini: horaSugerida(f), dur: 60 }, (ph) => { const snap = foto(); nuevoBloque(f, act.id, ph.ini, ph.dur); guardar(); render(); toast(act.nombre + " · " + rangoTxt(ph), snap); }); }); };
 }
 
@@ -496,9 +497,10 @@ function menuFlot(ancla, html){ document.querySelectorAll(".menuPos").forEach(m 
 function paletaHtml(sel){ return `<div class="sw">${COL_ACT.map(c => `<button data-col="${c}" class="${c === sel ? 'on' : ''}" style="background:${c}" title="${c}"></button>`).join("")}</div>`; }
 function elegirActividad(ancla, alElegir, alCancelar, alTarea){
   let hecho = false; const fin = () => { if(!hecho && alCancelar) alCancelar(); };
-  const m = menuFlot(ancla, (alTarea ? `<div class="t">¿Qué pones aquí?</div><button data-act="_tarea">+ Tarea suelta…</button><div class="t">Actividad</div>` : `<div class="t">¿Qué actividad?</div>`) + actividades().map(a => `<button data-act="${a.id}"><i class="pto" style="background:${a.color}"></i>${esc(a.nombre)}</button>`).join("") + `<button data-act="_nueva">+ Nueva actividad…</button>`);
+  const m = menuFlot(ancla, (alTarea ? `<div class="t">¿Qué pones aquí?</div><button data-act="_tarea">+ Tarea suelta…</button><button data-act="_cita">+ Cita…</button><div class="t">Actividad</div>` : `<div class="t">¿Qué actividad?</div>`) + actividades().map(a => `<button data-act="${a.id}"><i class="pto" style="background:${a.color}"></i>${esc(a.nombre)}</button>`).join("") + `<button data-act="_nueva">+ Nueva actividad…</button>`);
   m.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
     if(b.dataset.act === "_tarea"){ hecho = true; m.remove(); alTarea(); return; }
+    if(b.dataset.act === "_cita"){ hecho = true; m.remove(); alTarea("cita"); return; }
     if(b.dataset.act !== "_nueva"){ hecho = true; m.remove(); alElegir(actividad(b.dataset.act)); return; }
     const nombre = (prompt("Nombre de la actividad (correr, gimnasio, comer…)") || "").trim(); if(!nombre){ m.remove(); fin(); return; }
     m.classList.add("menuColor"); m.innerHTML = `<div class="t" style="padding:2px 2px 8px">Color para «${esc(nombre)}»</div>` + paletaHtml(null);
@@ -566,4 +568,19 @@ function arrastrarPendientes(){
       if(!agendar(h, x.ref, "sinhora")) continue; const dh = diaEsc(h); dh.arrastre = dh.arrastre || {}; dh.arrastre[x.ref] = g; n++; } }
   if(n) guardar();
   return n;
+}
+
+
+/* ---------- 3.5.5 · sin pestaña Calendario: las citas se crean y se editan en la Agenda ---------- */
+function hhmm(m){ return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+function nuevaCita(f, ini){ const tx = (prompt("Cita (reunión, visita de obra, médico…)") || "").trim(); if(!tx) return;
+  pedirHora(tx, { ini, dur: 60 }, (ph) => { const snap = foto(); datos.eventos.push({ id: uid("ev"), fecha: f, texto: tx, hora: hhmm(ph.ini), dur: ph.dur }); guardar(); render(); toast("Cita · " + rangoTxt(ph), snap); }); }
+function menuCita(ev, ancla){
+  const q = ev.hora ? { ini: (+ev.hora.split(":")[0]) * 60 + (+ev.hora.split(":")[1] || 0), dur: ev.dur || 60 } : null;
+  const m = menuFlot(ancla, `<div class="t">Cita · ${esc(ev.texto).slice(0, 40)}${q ? " · " + rangoTxt(q) : ""}</div><button data-o="hora">${q ? "Cambiar hora…" : "Poner hora…"}</button><button data-o="nombre">Cambiar nombre…</button><button data-o="del" style="color:var(--rojo)">Borrar la cita</button>`);
+  m.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { const o = b.dataset.o; m.remove(); const snap = foto();
+    if(o === "hora") pedirHora(ev.texto, q || { ini: horaSugerida(ev.fecha), dur: 60 }, (ph) => { ev.hora = hhmm(ph.ini); ev.dur = ph.dur; guardar(); render(); toast(rangoTxt(ph), snap); });
+    if(o === "nombre"){ const v = (prompt("Nombre de la cita", ev.texto) || "").trim(); if(!v) return; ev.texto = v; guardar(); render(); }
+    if(o === "del"){ datos.eventos = datos.eventos.filter(x => x.id !== ev.id); guardar(); render(); toast("Cita borrada", snap); } });
+  setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }), 0);
 }

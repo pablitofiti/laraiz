@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.5.4";
+const VERSION = "v3.5.5";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -301,6 +301,7 @@ function atencion(){
 /* ---------- vistas ---------- */
 const VISTAS = { inicio:"vInicio", hoy:"vHoy", arbol:"vArbol", bandeja:"vBandeja", calendario:"vCalendario", revision:"vRevision", archivo:"vArchivo", ajustes:"vAjustes", notas:"vNotas" };
 function ir(v, guardarEstado=true){
+  if(v === "calendario") v = "mes"; // la pestaña Calendario ya no existe: su sitio es el Mes de la Agenda
   if(v === "semana"){ agModo = "semana"; agFecha = hoy(); v = "hoy"; }
   else if(v === "mes"){ agModo = "mes"; agFecha = hoy(); v = "hoy"; }
   else if(v === "dia"){ agModo = "dia"; agFecha = hoy(); v = "hoy"; }
@@ -396,7 +397,6 @@ function renderInicio(){
     { k:"mapa", ir:"mapa", dato: "cómo se conecta todo" },
     { k:"crono", ir:"crono", dato: cuadros.filter(c => c.plazo && c.estado !== "hecho").length + " cuadros con plazo" },
     { k:"bandeja", ir:"bandeja", dato: pend ? pend + " sin procesar" : "vacía" },
-    { k:"calendario", ir:"calendario", dato: `${datos.eventos.filter(e => e.fecha >= h && e.fecha <= sumar(h,14)).length} citas en 2 semanas` },
     { k:"revision", ir:"revision", dato: datos.ultimaRevision ? "última: " + fechaCorta(datos.ultimaRevision) : "ninguna todavía" },
     { k:"archivo", ir:"archivo", dato: archN + " archivado" + (archN===1?'':'s') },
     { k:"ajustes", ir:"ajustes", dato: (localStorage.getItem(LS_RT) ? "Dropbox ✓" : "sin Dropbox") + " · " + (localStorage.getItem(LS_API) ? "Claude ✓" : "sin Claude") }
@@ -427,7 +427,7 @@ function renderCal(mes, tam){
   const mini = tam === "mini" || tam === "medio";
   const [y,m] = mes.split("-").map(Number); const primero = new Date(y, m-1, 1); const dw = (primero.getDay()+6)%7; const inicio = new Date(y, m-1, 1 - dw); const h0 = hoy();
   let h = `<div class="cal ${mini?'mini':'grande'} ${tam==='medio'?'medio':''}"><div class="cabc"><h3>${mayus(MESES[m-1])} <span style="color:var(--grisClaro);font-weight:400">${y}</span></h3>`;
-  h += mini ? `<span class="etq">Calendario ▸</span>` : `<div class="acciones"><button class="btn sec" data-cal="-1">◀</button><button class="btn sec" data-cal="0">Hoy</button><button class="btn sec" data-cal="1">▶</button></div>`;
+  h += mini ? `<span class="etq">Mes ▸</span>` : `<div class="acciones"><button class="btn sec" data-cal="-1">◀</button><button class="btn sec" data-cal="0">Hoy</button><button class="btn sec" data-cal="1">▶</button></div>`;
   h += `</div><div class="dias">` + DCORTO.map(d=>`<div class="dn">${d}</div>`).join("");
   for(let i=0;i<42;i++){ const d = new Date(inicio); d.setDate(inicio.getDate()+i); const f = fechaStr(d); if(i >= 35 && d.getMonth() !== m-1) break;
     const fuera = d.getMonth() !== m-1; const ms = marcasDelDia(f);
@@ -477,7 +477,7 @@ function posit(ref, desde, extra){
   const etq = extra.limite ? `<span class="${i.plazo < hoy() ? 'rojo' : ''}">${textoLimite(i.plazo)}${sinDe(ref) ? " · " + sinDe(ref) + " sin planificar" : ""}</span>` : extra.viene ? `<span class="rojo">${vieneTxt(extra.viene)}</span>` : (desde !== "pool" && !extra.movido && horaDe(desde.split("|")[0], ref)) ? `<span class="hh">${rangoTxt(horaDe(desde.split("|")[0], ref))}</span>` : extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
   return `<div class="pos ${i.hecho?'hecho':''} ${i.disp && desde !== "pool"?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${i.c || colorEsp(i.esp)}">${extra.chk ? `<button class="chk ${i.hecho ? 'on' : ''}" data-hchk="${esc(ref)}" data-f="${extra.chk}" title="${i.hecho ? 'Desmarcar' : 'Marcar hecha'}" aria-label="Hecha">✓</button>` : ''}<div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${desde === "pool" && i.rutaTxt ? esc(i.rutaTxt) : (i.proy ? `<b class="prj">${esc(i.proy)}</b>` + (i.meta && i.meta !== i.proy ? " › " + esc(i.meta) : "") : esc(i.meta))}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp && desde !== "pool"?' · disponible':''}${desde !== "pool" && i.tipo === "nodo" ? limHeredTxt(ref, desde.split("|")[0]) : ''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
 }
-function evt(e){ return `<div class="evt" data-evento="${e.fecha}">${e.hora?'<b>'+e.hora+'</b>':'<b>·</b>'}${esc(e.texto)}</div>`; }
+function evt(e){ return `<div class="evt" data-evento="${e.fecha}" data-evid="${e.id}">${e.hora?'<b>'+e.hora+'</b>':'<b>·</b>'}${esc(e.texto)}</div>`; }
 function poolHtml(excluir, conOtroDia){
   const refs = porHacer().filter(r => !excluir.has(r) && visibleRef(r));
   const grupos = {}; for(const r of refs){ const i = refInfo(r); const k = i.tipo === "band" ? "_band" : (i.esp || "_"); (grupos[k] = grupos[k] || []).push(r); }
@@ -508,7 +508,7 @@ function renderAgenda(){
   el.querySelectorAll("[data-filtro]").forEach(c => c.onclick = () => { const id = c.dataset.filtro; if(ocultos.has(id)) ocultos.delete(id); else ocultos.add(id); renderAgenda(); });
   const bp = $("#bPlanificar"); if(bp) bp.onclick = () => planificarConClaude(agModo);
   const ba = $("#bArrastrar"); if(ba) ba.onclick = () => { const snap = foto(); for(const x of restos.p) agendar(h0, x.ref, x.franja); guardar(); render(); toast(restos.p.length + " pasadas a hoy", snap); };
-  el.querySelectorAll("[data-evento]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrirDia(x.dataset.evento); });
+  el.querySelectorAll("[data-evento]").forEach(x => x.onclick = (e) => { e.stopPropagation(); const ev = datos.eventos.find(z => z.id === x.dataset.evid); if(ev) menuCita(ev, x); });
   el.querySelectorAll("[data-mesdia]").forEach(x => x.onclick = () => { agFecha = x.dataset.mesdia; agModo = "dia"; renderAgenda(); });
   el.querySelectorAll("[data-semdia]").forEach(x => x.onclick = () => { agFecha = x.dataset.semdia; agModo = "dia"; renderAgenda(); });
   el.querySelectorAll("[data-suelta]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const t = prompt("Tarea suelta"); if(!t || !t.trim()) return; const [f, fr] = b.dataset.suelta.split("|"); const esp = espacios().find(x => !ocultos.has(x.id)) || espacios()[0]; const ta = nuevaTarea(t.trim(), esp.id); agendar(f, "tarea:" + ta.id, fr); guardar(); render(); });
@@ -818,7 +818,7 @@ function abrirBandeja(id){
   h += `<div class="op" data-a="paso"><b>→ paso</b> de ${activos.length ? sel(activos, "selPaso") : '<span class="aviso">(no hay cuadros activos)</span>'}</div>`;
   h += `<div class="op" data-a="cuadro"><b>→ cuadro</b> en ${sel(rs, "selRaiz")}</div>`;
   h += `<div class="op" data-a="tarea"><b>→ tarea suelta</b> ${varios ? `en <select id="selEsp">${espacios().map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join("")}</select>` : 'para planificar en Hoy'}</div>`;
-  h += `<div class="op" data-a="calendario"><b>→ calendario</b> <input type="date" id="selFecha" value="${hoy()}" /></div><div class="op" data-a="nota"><b>→ nota</b> de ${sel(cuadros, "selNota")}</div>`;
+  h += `<div class="op" data-a="calendario"><b>→ cita en la agenda</b> <input type="date" id="selFecha" value="${hoy()}" /></div><div class="op" data-a="nota"><b>→ nota</b> de ${sel(cuadros, "selNota")}</div>`;
   h += `<div class="op" data-a="algundia"><b>algún día</b> quizá, no ahora</div><div class="op" data-a="archivar"><b>archivar</b> hecho o descartado</div>${b.estado !== "pendiente" ? '<div class="op" data-a="pendiente"><b>↩ bandeja</b> volver a pendiente</div>' : ''}<div class="op" data-a="borrar" style="color:var(--rojo)"><b>borrar</b> eliminar del todo</div></div>`;
   h += `<div class="aviso">O pídeselo a Claude: "¿dónde meto esto?"</div>`;
   const c = $("#pCuerpo"); c.innerHTML = h;

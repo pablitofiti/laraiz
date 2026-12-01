@@ -179,3 +179,11 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - **Zona «⚑ Límites» arriba de cada día** (Semana, Día y Mes), separada del horario.
 - **Un límite solo avisa si queda algo sin colocar.** Una tarea matriz con fecha límite sale ahí solo si le quedan tareas sin planificar, con su proyecto delante y el número: «Centro de Pádel › Inicial · 2 sin plan.». Si todas sus tareas pendientes están ya puestas en algún día, no sale. Una tarea con límite que ya has puesto en un día tampoco sale.
 - **El límite, a la vista en cada tarea.** Las tareas de una matriz con fecha muestran «límite mi 2» en su tarjeta; sale en rojo si la has puesto en un día posterior a ese límite.
+
+
+### Novedades 3.5.5
+
+- **Se quita la pestaña Calendario.** Su sitio es la Agenda (Día, Semana y Mes). El calendario pequeño de Inicio se queda: pulsar un día abre su planificación, y pulsar la cabecera abre el Mes.
+- **Las citas se crean en la Agenda**: «+ cita» encima del horario del Día, o doble toque en una hora → «+ Cita…». Escribes el nombre y eliges hora y duración con la ruleta; una reunión ya puede durar hora y media.
+- **Tocar una cita** (en Día o Semana) abre su menú: cambiar hora, cambiar nombre o borrarla.
+- En la Bandeja, «→ cita en la agenda» sustituye a «→ calendario».
