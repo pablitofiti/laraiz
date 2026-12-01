@@ -89,3 +89,7 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 ## 3.1.3 · Revisión con contexto
 - «Hecho esta semana» va agrupado por raíz, con su color, una barra de avance y «N de M cuadros · quedan X». Cada paso indica de qué cuadro es.
 - En «Pasos parados» y «Plazos en 15 días», cada fila muestra su ruta (raíz › cuadro) y el color de su raíz.
+
+## 3.1.4 · Etiquetas en uso
+- Al etiquetar solo se sugieren las etiquetas que están en uso en algo activo (bandeja sin archivar, tareas pendientes, cuadros sin terminar, notas). Las antiguas reaparecen si escribes su nombre.
+- En Ajustes → Etiquetas, botón «Eliminar las que no se usan».
