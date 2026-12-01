@@ -25,8 +25,11 @@
 ## 3.2 — publicada el 1 dic
 Sin sugerencias del navegador, fechas límite visibles cada día, pestaña Agenda abriendo en Semana, selector grande y Mes con tareas escritas y en color.
 
+## 3.2.1 — publicada el 1 dic
+Por hacer solo con tareas (carpetas fuera), agrupado por proyecto, opción «Es una carpeta» y «+ tarea» en las vacías.
+
 ## 3.3 (en recogida)
-- **«Por hacer» solo con tareas de verdad, no con carpetas.** Hoy salen ROYAL PALM 5, INSTALACIONES o CONSTRUCTORA como si fueran tareas, cuando son proyectos/carpetas; la tarea real es lo que llevan dentro (p. ej. «Detalles constructivos portada módulo D 1»). Propuesta: (1) en Por hacer solo aparece el último nivel, lo que no tiene nada dentro, con su ruta debajo (Waterfall › Constructora); (2) agrupado por proyecto en vez de solo por espacio; (3) lo que tiene cosas dentro es carpeta automáticamente, y para las vacías una opción «Es una carpeta» en el menú ···, que además no se cierra sola ni se planifica. Pendiente de que Pablo elija.
+- (vacío)
 
 ## Ideas aparcadas
 - Cambios de Claude como tarjetas con casilla (opción B del chat) y Claude integrado en cada pantalla (opción D).

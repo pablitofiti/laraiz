@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.2.0";
+const VERSION = "v3.2.1";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -94,7 +94,7 @@ function marcarHecho(id, silencioso){
   if(sig){ sig.estado = (n.tipo === "paso") ? "activo" : "disponible"; if(sig.estado === "activo") sig.activado = hoy(); if(!silencioso) toast((sig.estado === "activo" ? "Siguiente paso: " : "Desbloqueado: ") + sig.titulo); }
   // al completar el último subpaso, la tarea principal se cierra sola (y pasa a Hecho si estaba en una pizarra)
   const p = n.padre ? nodo(n.padre) : null;
-  if(p && p.estado !== "hecho" && (p.tipo === "paso" || p.tipo === "cuadro") && hs.length && hs.every(h => h.estado === "hecho")){
+  if(p && p.estado !== "hecho" && !esCarpeta(p) && (p.tipo === "paso" || p.tipo === "cuadro") && hs.length && hs.every(h => h.estado === "hecho")){
     const planificado = datos.agenda && agendadoEn(p.id, "0000");
     if(planificado){ agendar(hoy(), p.id, "hecho"); autoCerrado = p.titulo; }
     else if(p.tipo === "paso"){ marcarHecho(p.id, true); autoCerrado = p.titulo; }
@@ -256,6 +256,7 @@ function descompletar(ref){
 }
 function agendar(f, ref, franja){
   if(!refInfo(ref) || !FRANJA[franja]) return false;
+  if(franja !== "hecho" && nodo(ref) && esCarpeta(nodo(ref))){ toast("Es una carpeta: planifica las tareas que lleva dentro"); return false; }
   const antes = dondeEsta(ref, f);
   if(franja === "hecho"){ if(antes !== "hecho" && !completar(ref, f)) return false; }
   else if(antes === "hecho") descompletar(ref);
@@ -271,11 +272,12 @@ function diaConRestos(){ for(let i=1;i<=14;i++){ const f = sumar(hoy(), -i); con
 function agendadoEn(ref, desde){ for(const g of Object.keys(datos.agenda).sort()){ if(g < desde) continue; const k = dondeEsta(ref, g); if(k && k !== "hecho" && !(diaLeer(g).movido||{})[ref]) return g; } return null; }
 function porHacer(){
   // lo que se puede planificar: pasos activos, cuadros activos sin pasos pendientes, cuadros disponibles, tareas sueltas y bandeja
+  // solo tareas de verdad: las carpetas (proyectos) no salen, salen las tareas que llevan dentro
   const porEsp = {}; for(const e of espacios()) porEsp[e.id] = [];
   for(const n of datos.nodos){
-    if(n.tipo !== "paso" && n.tipo !== "cuadro") continue; if(!vivo(n)) continue;
-    const ok = (n.tipo === "paso" && n.estado === "activo") || (n.tipo === "cuadro" && n.estado === "disponible") || (n.tipo === "cuadro" && n.estado === "activo" && !hijosVivos(n.id).some(h => h.estado !== "hecho"));
-    if(!ok) continue; const e = espacioDe(n.id); if(e && porEsp[e.id]) porEsp[e.id].push(n);
+    if(n.tipo !== "paso" && n.tipo !== "cuadro") continue; if(!vivo(n) || esCarpeta(n)) continue;
+    if(n.estado !== "activo" && n.estado !== "disponible") continue;
+    const e = espacioDe(n.id); if(e && porEsp[e.id]) porEsp[e.id].push(n);
   }
   const peso = (n) => (n.estado === "activo" ? 0 : 2) - (n.importante ? 1 : 0); // activos e importantes primero
   const out = espacios().flatMap(e => porEsp[e.id].sort((a,b) => peso(a) - peso(b) || (a.plazo||"9999").localeCompare(b.plazo||"9999")).map(n => n.id)).filter((id, _, arr) => { let p = nodo(id).padre; while(p){ if(arr.includes(p)) return false; p = (nodo(p)||{}).padre; } return true; });
@@ -481,12 +483,22 @@ function poolHtml(excluir, conOtroDia){
   const refs = porHacer().filter(r => !excluir.has(r) && visibleRef(r));
   const grupos = {}; for(const r of refs){ const i = refInfo(r); const k = i.tipo === "band" ? "_band" : (i.esp || "_"); (grupos[k] = grupos[k] || []).push(r); }
   let h = `<div class="cabCol"><b>Por hacer</b><span>${refs.length}</span></div>`;
-  for(const e of espacios()){ const g = grupos[e.id]; if(!g) continue; h += `<div class="grp"><i style="background:${e.color}"></i>${esc(e.nombre)}<span>${g.length}</span></div>` + g.map(r => posit(r, "pool", { otroDia: conOtroDia ? agendadoEn(r, hoy()) : null })).join(""); }
+  const vacias = carpetasVacias();
+  for(const e of espacios()){ const g = grupos[e.id] || []; const vs = vacias.filter(c => { const x = espacioDe(c.id); return x && x.id === e.id && !ocultos.has(e.id); }); if(!g.length && !vs.length) continue;
+    h += `<div class="grp"><i style="background:${e.color}"></i>${esc(e.nombre)}<span>${g.length}</span></div>`;
+    const prj = new Map(); for(const r of g){ const n = nodo(r); const k = n ? n.padre : "_sueltas"; if(!prj.has(k)) prj.set(k, []); prj.get(k).push(r); }
+    for(const c of vs) if(!prj.has(c.id)) prj.set(c.id, []);
+    for(const [k, rs] of prj){
+      if(k === "_sueltas") h += `<div class="grp prj"><i style="background:${e.color}"></i><b>Sueltas</b><span>${rs.length}</span></div>`;
+      else { const rr = ruta(k); const et = rr.length > 1 ? rr.slice(1).join(" › ") : rr[0]; h += `<div class="grp prj" title="${esc(rr.join(" › "))}"><i style="background:${colorNodo(k)}"></i><b data-abrirprj="${k}">${esc(et || "")}</b><span>${rs.length || "sin tareas"}</span><button data-mastarea="${k}" title="Añadir una tarea aquí">+ tarea</button></div>`; }
+      h += rs.map(r => posit(r, "pool", { otroDia: conOtroDia ? agendadoEn(r, hoy()) : null })).join("");
+    } }
   if(grupos._band) h += `<div class="grp"><i style="background:var(--lineaFuerte)"></i>Bandeja<span>${grupos._band.length}</span></div>` + grupos._band.map(r => posit(r, "pool")).join("");
   if(!refs.length) h += `<div class="aviso">Nada pendiente. Activa cuadros en el árbol o captura en la bandeja.</div>`;
   return h;
 }
 function renderAgenda(){
+  limpiarCarpetasAgenda();
   if(!agFecha) agFecha = hoy();
   const el = $("#agenda"); const h0 = hoy();
   let titulo, sub, paso;
@@ -504,6 +516,8 @@ function renderAgenda(){
   el.querySelectorAll("[data-modo]").forEach(b => b.onclick = () => { agModo = b.dataset.modo; try{ localStorage.setItem("raiz.agmodo", agModo); }catch(e){} renderAgenda(); });
   el.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { const k = +b.dataset.nav; if(k === 0) agFecha = h0; else if(agModo === "mes"){ const d = aFecha(agFecha); agFecha = fechaStr(new Date(d.getFullYear(), d.getMonth()+k, 1)); } else agFecha = sumar(agFecha, k*paso); renderAgenda(); });
   el.querySelectorAll("[data-filtro]").forEach(c => c.onclick = () => { const id = c.dataset.filtro; if(ocultos.has(id)) ocultos.delete(id); else ocultos.add(id); renderAgenda(); });
+  el.querySelectorAll("[data-mastarea]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const p = nodo(b.dataset.mastarea); if(!p) return; const t = prompt("Nueva tarea en " + p.titulo); if(!t || !t.trim()) return; const snap = foto(); if(p.estado === "disponible") activar(p.id); nuevoHijo(p.id, t.trim()); guardar(); render(); toast("Añadida en " + p.titulo, snap); });
+  el.querySelectorAll("[data-abrirprj]").forEach(b => b.onclick = (e) => { e.stopPropagation(); abrir(b.dataset.abrirprj); });
   const bp = $("#bPlanificar"); if(bp) bp.onclick = () => planificarConClaude(agModo);
   const ba = $("#bArrastrar"); if(ba) ba.onclick = () => { const snap = foto(); for(const x of restos.p) agendar(h0, x.ref, x.franja); guardar(); render(); toast(restos.p.length + " pasadas a hoy", snap); };
   el.querySelectorAll("[data-evento]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrirDia(x.dataset.evento); });
@@ -571,6 +585,7 @@ function menuPosit(ref, desde, ancla){
   if(f){ h += `<div class="t">${mayus(fechaLarga(f))}</div>` + ["manana","tarde","sinhora","hecho"].filter(k => k !== franjaAct).map(k => `<button data-a="fr|${f}|${k}">${k === "hecho" ? "Hecho ✓" : mayus(FRANJA[k])}</button>`).join(""); if(franjaAct) h += `<button data-a="quitar|${f}">Quitar del día</button>`; }
   const l = lunesDe(agFecha); h += `<div class="t">Llevar a un día</div><div class="fila">${[0,1,2,3,4,5,6].map(k => { const g = sumar(l,k); return `<button data-a="fr|${g}|sinhora" title="${fechaLarga(g)}">${DCORTO[k]} ${aFecha(g).getDate()}</button>`; }).join("")}</div>`;
   if(i.tipo !== "band") h += `<button data-a="plazo">${i.plazo ? "Fecha límite: " + fechaCorta(i.plazo) + "…" : "Poner fecha límite…"}</button>`;
+  if(i.tipo === "nodo" && !i.hecho) h += `<button data-a="carpeta">Es una carpeta, no una tarea</button>`;
   if(i.tipo === "nodo") h += `<button data-a="abrir">Abrir en el árbol</button>`; else if(i.tipo === "band") h += `<button data-a="band">Procesar en la bandeja</button>`; else h += `<button data-a="tarea">Editar tarea</button>`;
   m.innerHTML = h; document.body.appendChild(m);
   const r = ancla.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + window.innerWidth - m.offsetWidth - 8)) + "px"; m.style.top = (r.bottom + window.scrollY + 4) + "px";
@@ -579,6 +594,7 @@ function menuPosit(ref, desde, ancla){
     if(a === "fr"){ const snap = foto(); if(agendar(g, ref, fr)){ guardar(); render(); toast(fr === "hecho" ? "Hecho" : "Planificado: " + fechaCorta(g) + " · " + FRANJA[fr], snap); } }
     if(a === "quitar"){ const snap = foto(); desagendar(g, ref); guardar(); render(); toast("Quitado del día", snap); }
     if(a === "plazo"){ const v = prompt("Fecha límite: sábado, mañana, 12/12…  (vacío para quitarla)", i.plazo ? i.plazo.split("-").reverse().slice(0,2).join("/") : ""); if(v === null) return; const snap = foto(); const o = i.tipo === "tarea" ? tarea(ref.slice(6)) : nodo(ref); if(!v.trim()) delete o.plazo; else { const pf = parsePlazo(v); if(!pf){ toast("No entiendo esa fecha"); return; } o.plazo = pf; } guardar(); render(); toast(o.plazo ? "Límite: " + fechaLarga(o.plazo) : "Sin fecha límite", snap); }
+    if(a === "carpeta"){ const snap = foto(); ponerCarpeta(ref, true); guardar(); render(); toast("Carpeta: ya no sale como tarea", snap); }
     if(a === "abrir") abrir(ref); if(a === "band") abrirBandeja(ref.slice(5)); if(a === "tarea") abrirTarea(ref.slice(6)); });
   setTimeout(() => document.addEventListener("click", () => m.remove(), { once:true }), 0);
 }
@@ -719,13 +735,14 @@ function renderPanel(){
   pm.querySelector(".mas").onclick = (ev) => { ev.stopPropagation(); document.querySelectorAll(".menuRaiz").forEach(m => m.remove());
     const m = document.createElement("div"); m.className = "menuRaiz";
     const padres = n.tipo === "cuadro" ? todasRaices().filter(r => r.id !== n.padre) : n.tipo === "paso" ? datos.nodos.filter(x => x.tipo === "cuadro" && vivo(x) && x.id !== n.padre) : [];
-    m.innerHTML = `${n.estado === "hecho" ? '<button data-o="reabrir">Reabrir</button>' : ''}${n.tipo === "raiz" || n.tipo === "cuadro" || hs.length ? '<button data-o="par">' + (n.paralelo ? "Volver a cadena (uno tras otro)" : "Todo en paralelo (sin bloqueos)") + '</button>' : ''}${n.tipo === "cuadro" && !arch ? '<button data-o="araiz">Convertir en raíz</button>' : ''}${n.tipo !== "raiz" && !arch ? '<button data-o="hoy">→ Pasar a la pizarra de hoy</button>' : ''}${padres.length ? '<button data-o="mover">' + (n.tipo === "paso" ? "Mover a otro cuadro…" : "Mover a otra raíz…") + '</button>' : ''}${(n.tipo === "raiz" || n.tipo === "cuadro") ? (n.archivado ? '<button data-o="restaurar">Restaurar del archivo</button>' : '<button data-o="archivar">Archivar</button>') : ''}<button data-o="del" class="rojo">Eliminar…</button>`;
+    m.innerHTML = `${n.estado === "hecho" ? '<button data-o="reabrir">Reabrir</button>' : ''}${n.tipo === "raiz" || n.tipo === "cuadro" || hs.length ? '<button data-o="par">' + (n.paralelo ? "Volver a cadena (uno tras otro)" : "Todo en paralelo (sin bloqueos)") + '</button>' : ''}${n.tipo === "cuadro" && !arch ? '<button data-o="araiz">Convertir en raíz</button>' : ''}${n.tipo !== "raiz" && !(n.tipo === "cuadro" && hs.length) ? '<button data-o="carp">' + (n.carpeta ? "Es una tarea (no carpeta)" : "Es una carpeta (no tarea)") + '</button>' : ''}${n.tipo !== "raiz" && !arch ? '<button data-o="hoy">→ Pasar a la pizarra de hoy</button>' : ''}${padres.length ? '<button data-o="mover">' + (n.tipo === "paso" ? "Mover a otro cuadro…" : "Mover a otra raíz…") + '</button>' : ''}${(n.tipo === "raiz" || n.tipo === "cuadro") ? (n.archivado ? '<button data-o="restaurar">Restaurar del archivo</button>' : '<button data-o="archivar">Archivar</button>') : ''}<button data-o="del" class="rojo">Eliminar…</button>`;
     const r = pm.getBoundingClientRect(); m.style.position = "fixed"; m.style.left = Math.max(8, r.right - 220) + "px"; m.style.top = (r.bottom + 4) + "px"; m.style.zIndex = 65; document.body.appendChild(m);
     m.querySelectorAll("button").forEach(b => b.onclick = () => { const o = b.dataset.o; m.remove(); const snap = foto();
       if(o === "reabrir"){ reabrir(n.id); guardar(); render(); }
       if(o === "hoy"){ agendar(hoy(), n.id, "sinhora"); guardar(); render(); toast("En la pizarra de hoy", snap); }
       if(o === "mover"){ const k = prompt("¿A cuál?\n" + padres.map((x,i) => (i+1) + ". " + (n.tipo === "paso" ? ruta(x.id).join(" › ") : x.titulo)).join("\n"), "1"); const d = padres[(+k||0)-1]; if(!d) return; moverA(n.id, d.id, 999); guardar(); render(); toast("Movido a " + d.titulo, snap); }
       if(o === "par"){ ponerParalelo(n.id, !n.paralelo); guardar(); render(); toast(n.paralelo ? "En paralelo: sin bloqueos" : "En cadena: uno tras otro", snap); }
+      if(o === "carp"){ ponerCarpeta(n.id, !n.carpeta); guardar(); render(); toast(n.carpeta ? "Carpeta: no sale en Por hacer; salen sus tareas" : "Vuelve a ser una tarea", snap); }
       if(o === "araiz"){ if(convertirEnRaiz(n.id)){ guardar(); render(); toast("Ahora es una raíz: sus pasos son cuadros", snap); } }
       if(o === "archivar"){ archivar(n.id); guardar(); render(); toast("Archivado · está en Archivo", snap); }
       if(o === "restaurar"){ restaurar(n.id); guardar(); render(); toast("Restaurado", snap); }

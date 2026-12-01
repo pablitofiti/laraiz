@@ -377,3 +377,13 @@ function tiraLimite(ref){ const i = refInfo(ref); if(!i) return ""; const venc =
   return `<div class="pos tira lim ${venc ? 'venc' : ''}" draggable="true" data-ref="${esc(ref)}" data-desde="pool" style="--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${textoLimite(i.plazo)}">${venc ? '⚠ ' : ''}${esc(i.titulo)}<small>${venc ? 'vencida' : '→ ' + DCORTO[dow(i.plazo)] + ' ' + aFecha(i.plazo).getDate()}</small></div>`; }
 /* sin sugerencias del navegador en los campos de escritura */
 document.addEventListener("focusin", (e) => { const t = e.target; if(t && t.matches && t.matches("input:not([type=date]):not([type=password]):not([type=checkbox]):not([type=color]):not([type=file]), textarea") && t.getAttribute("autocomplete") !== "off") t.setAttribute("autocomplete", "off"); }, true);
+
+
+/* ---------- 3.2.1 · carpetas (proyectos) frente a tareas ---------- */
+/* carpeta: lo marcado como tal, y todo cuadro que lleva cosas dentro. Un paso con subpasos sigue siendo una tarea con subpasos salvo que se marque. */
+function esCarpeta(n){ if(!n || (n.tipo !== "cuadro" && n.tipo !== "paso")) return false; if(n.carpeta) return true; return n.tipo === "cuadro" && hijosVivos(n.id).length > 0; }
+function ponerCarpeta(id, on){ const n = nodo(id); if(!n) return; if(on){ n.carpeta = true; if(n.estado === "bloqueado") n.estado = "disponible"; } else delete n.carpeta; limpiarCarpetasAgenda(); }
+/* una carpeta no se planifica: se quita de los días pendientes de hoy en adelante */
+function limpiarCarpetasAgenda(){ const h = hoy(); for(const [g, d] of Object.entries(datos.agenda || {})){ if(g < h) continue; for(const k of ["manana","tarde","sinhora"]) if(d[k] && d[k].some(r => esCarpeta(nodo(r)))) d[k] = d[k].filter(r => !esCarpeta(nodo(r))); } }
+/* carpetas abiertas sin nada pendiente dentro: se enseñan en Por hacer con «+ tarea» */
+function carpetasVacias(){ return datos.nodos.filter(n => esCarpeta(n) && vivo(n) && n.estado !== "hecho" && n.estado !== "bloqueado" && !hijosVivos(n.id).some(h => h.estado !== "hecho")); }
