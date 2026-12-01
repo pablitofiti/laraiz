@@ -85,3 +85,7 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 
 ## 3.1.2
 - Los bloques Importante, Vencido y Próximos 7 días de la portada se pueden pulsar: abren la lista completa (en el móvil antes solo mostraban el número).
+
+## 3.1.3 · Revisión con contexto
+- «Hecho esta semana» va agrupado por raíz, con su color, una barra de avance y «N de M cuadros · quedan X». Cada paso indica de qué cuadro es.
+- En «Pasos parados» y «Plazos en 15 días», cada fila muestra su ruta (raíz › cuadro) y el color de su raíz.
