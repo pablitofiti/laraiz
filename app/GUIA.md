@@ -72,3 +72,10 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 
 ## 3.0.3 · Notas rápidas editables
 - Cada nota rápida de un cuadro tiene ✎ para editarla (Enter guarda, Esc cancela) y ✕ para borrarla, con Deshacer.
+
+## Novedades 3.1
+- **Etiquetas** en todo: bandeja, notas, tareas sueltas y cuadros. Al capturar, escribe `#facturas` dentro del texto y se convierte en etiqueta. O pulsa «+ etiqueta» en cualquier elemento y elige o crea una. Cada etiqueta tiene su color; se cambian el nombre y el color en Ajustes → Etiquetas.
+- **Filtrar**: en Bandeja y en Notas, toca una etiqueta de la fila de arriba. En el buscador, escribe `#facturas`.
+- Al procesar una entrada de la bandeja, sus etiquetas pasan a la tarea, el paso o el cuadro.
+- **Subpasos dentro de la tarjeta**: al planificar una tarea principal en Hoy o Semana, sus subpasos salen dentro como casillas y ya no aparecen sueltos en «Por hacer».
+- **Renombrar un espacio**: doble clic sobre su pastilla en el Árbol.

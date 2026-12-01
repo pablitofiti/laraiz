@@ -16,10 +16,11 @@
 ## 3.0.2 · publicada 2026-11-30
 - Modo paralelo por raíz (cuadros) y por cuadro (pasos), en el menú ···; Claude: op paralelo.
 
-## 3.1 (en recogida)
-0. YA PROGRAMADO en la rama v3.1, SIN PUBLICAR (probado en local): en Hoy/Semana, al planificar una tarea principal sus subpasos salen dentro de la tarjeta como casillas y dejan de aparecer sueltos en Por hacer; en Por hacer la principal indica «N subpasos».
-0b. Renombrar un espacio directamente desde su pastilla en Árbol/Hoy (doble clic o menú), además de en Ajustes → Espacios. Valorar cambiar ahí también el color.
-1. Etiquetas en las entradas de la BANDEJA (captura de Pablo: pastilla de color a la derecha de cada entrada, antes de la ✕). Varias por entrada, color por etiqueta, filtro por etiqueta arriba de la lista; la etiqueta se conserva al procesar la entrada (pasa a la tarea/cuadro). Valorar aplicarlas también a notas, cuadros y tareas con el mismo sistema.
+## 3.1 · publicada 2026-12-01
+- Etiquetas en bandeja, notas, tareas y cuadros (#etiqueta al capturar, menú, filtro, buscador, Ajustes) · subpasos dentro de la tarjeta planificada · renombrar espacio con doble clic en la pastilla.
+
+## 3.2 (en recogida)
+- (vacío)
 
 ## Ideas aparcadas
 - Cambios de Claude como tarjetas con casilla (opción B del chat) y Claude integrado en cada pantalla (opción D).

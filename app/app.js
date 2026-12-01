@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.0.4";
+const VERSION = "v3.1";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -168,6 +168,7 @@ function migrar(){
     cambio = true;
   }
   if(!espacioSel || !espacio(espacioSel)) espacioSel = espacios()[0].id;
+  if(!datos.etiquetas){ datos.etiquetas = []; cambio = true; }
   if(!datos.paginas){ datos.paginas = []; cambio = true; } if(!datos.repetidas){ datos.repetidas = []; cambio = true; }
   if(!datos.titulo || datos.titulo === "La raíz"){ datos.titulo = "Tramo"; cambio = true; }
   if(generarRepetidas()) cambio = true;
@@ -175,15 +176,16 @@ function migrar(){
 }
 
 /* ---------- bandeja (modelo) ---------- */
-function capturar(texto, extra){ const b = Object.assign({ id: uid("b"), fecha: hoy(), texto, estado: "pendiente" }, extra||{}); datos.bandeja.unshift(b); return b; }
+function capturar(texto, extra){ const x = sacarEtq(texto); const b = Object.assign({ id: uid("b"), fecha: hoy(), texto: x.texto, estado: "pendiente" }, extra||{}); if(x.etq.length) b.etq = x.etq; datos.bandeja.unshift(b); return b; }
 function itemBandeja(id){ return datos.bandeja.find(b => b.id === id); }
+function extraBand(b){ const e = {}; if(b.importante) e.importante = true; if(b.etq) e.etq = b.etq.slice(); return e; }
 function procesar(id, accion, arg){
   const b = itemBandeja(id); if(!b) return false;
-  if(accion === "paso"){ const p = nodo(arg); if(!p) return false; if(p.estado !== "activo") p.estado = "activo"; nuevoHijo(arg, b.texto, b.importante ? {importante:true} : null); b.estado = "archivado"; b.destino = "paso en " + p.titulo; }
-  else if(accion === "cuadro"){ const r = nodo(arg); if(!r) return false; nuevoHijo(arg, b.texto, b.importante ? {importante:true} : null); b.estado = "archivado"; b.destino = "cuadro en " + r.titulo; }
+  if(accion === "paso"){ const p = nodo(arg); if(!p) return false; if(p.estado !== "activo") p.estado = "activo"; nuevoHijo(arg, b.texto, extraBand(b)); b.estado = "archivado"; b.destino = "paso en " + p.titulo; }
+  else if(accion === "cuadro"){ const r = nodo(arg); if(!r) return false; nuevoHijo(arg, b.texto, extraBand(b)); b.estado = "archivado"; b.destino = "cuadro en " + r.titulo; }
   else if(accion === "calendario"){ if(!arg) return false; datos.eventos.push({ id: uid("ev"), fecha: arg, texto: b.texto }); b.estado = "archivado"; b.destino = "calendario " + arg; }
   else if(accion === "nota"){ const n = nodo(arg); if(!n) return false; addNota(arg, b.texto); b.estado = "archivado"; b.destino = "nota en " + n.titulo; }
-  else if(accion === "tarea"){ const t = nuevaTarea(b.texto, espacio(arg) ? arg : espacioSel); if(b.importante) t.importante = true; for(const g of Object.keys(datos.agenda)) reemplazarRef(g, "band:" + id, "tarea:" + t.id); b.estado = "archivado"; b.destino = "tarea suelta"; }
+  else if(accion === "tarea"){ const t = nuevaTarea(b.texto, espacio(arg) ? arg : espacioSel); if(b.importante) t.importante = true; if(b.etq) t.etq = b.etq.slice(); for(const g of Object.keys(datos.agenda)) reemplazarRef(g, "band:" + id, "tarea:" + t.id); b.estado = "archivado"; b.destino = "tarea suelta"; }
   else if(accion === "algundia") b.estado = "algundia";
   else if(accion === "archivar"){ b.estado = "archivado"; b.destino = "archivado"; }
   else if(accion === "pendiente"){ b.estado = "pendiente"; delete b.destino; }
@@ -193,7 +195,7 @@ function procesar(id, accion, arg){
 }
 
 /* ---------- agenda ---------- */
-function nuevaTarea(titulo, esp){ const t = { id: uid("t"), titulo, espacio: esp || espacioSel, creado: hoy() }; datos.tareas.push(t); return t; }
+function nuevaTarea(titulo, esp){ const x = sacarEtq(titulo); const t = { id: uid("t"), titulo: x.texto, espacio: esp || espacioSel, creado: hoy() }; if(x.etq.length) t.etq = x.etq; datos.tareas.push(t); return t; }
 const tarea = (id) => datos.tareas.find(t => t.id === id);
 const VACIO = { manana:[], tarde:[], sinhora:[], hecho:[], movido:{} };
 function diaLeer(f){ return datos.agenda[f] || VACIO; }
@@ -432,7 +434,7 @@ function posit(ref, desde, extra){
   const i = refInfo(ref); if(!i) return ""; extra = extra || {};
   const dia = (g) => DCORTO[dow(g)] + " " + aFecha(g).getDate();
   const etq = extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
-  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${colorEsp(i.esp)}"><div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${esc(i.meta)}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
+  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${colorEsp(i.esp)}"><div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${esc(i.meta)}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
 }
 function evt(e){ return `<div class="evt" data-evento="${e.fecha}">${e.hora?'<b>'+e.hora+'</b>':'<b>·</b>'}${esc(e.texto)}</div>`; }
 function poolHtml(excluir, conOtroDia){
@@ -558,6 +560,7 @@ function instalarArrastreAgenda(el){
 function abrirTarea(id){
   const t = tarea(id); if(!t) return; selId = null; abrirFicha("tarea suelta", t.titulo);
   $("#pCuerpo").innerHTML = `<div class="acciones"><button class="estrella ${t.importante?'on':''}" id="tImp" title="Importante">★</button><input id="tTit" value="${esc(t.titulo)}" style="flex:1" /></div>
+    <div>${tgHtml(t, "tarea:" + t.id, true)}</div>
     <div class="campo"><label class="etq">Espacio</label><select id="tEsp" style="width:100%">${espacios().map(e => `<option value="${e.id}" ${e.id===t.espacio?'selected':''}>${esc(e.nombre)}</option>`).join("")}</select></div>
     <div class="acciones"><button class="btn act" id="tOk">Guardar</button><button class="btn sec" id="tHecha">${t.hecho?'Reabrir':'Marcar hecha'}</button><button class="btn rojo" id="tDel" style="margin-left:auto">Eliminar</button></div>`;
   $("#tImp").onclick = () => { if(t.importante) delete t.importante; else t.importante = true; guardar(); abrirTarea(id); render(); };
@@ -571,6 +574,7 @@ function renderArbol(){
   if(!espacio(espacioSel)) espacioSel = espacios()[0].id;
   $("#chipsArbol").innerHTML = espacios().map(e => `<span class="chipEsp ${e.id===espacioSel?'on':'off'}" data-esp="${e.id}"><i style="background:${e.color}"></i>${esc(e.nombre)}<small>${raices(e.id).length}</small></span>`).join("") + `<span class="chipEsp nuevo" id="bChipNuevo">+ espacio</span>`;
   $("#chipsArbol").querySelectorAll("[data-esp]").forEach(c => c.onclick = () => { espacioSel = c.dataset.esp; localStorage.setItem(LS_ESP, espacioSel); raizMovil = null; renderArbol(); });
+  $("#chipsArbol").querySelectorAll("[data-esp]").forEach(c => { c.title = "Doble clic para cambiar el nombre"; c.ondblclick = (ev) => { ev.stopPropagation(); const e = espacio(c.dataset.esp); const t = prompt("Nombre del espacio", e.nombre); if(!t || !t.trim()) return; const snap = foto(); const ob = nodo(e.id); if(ob && (ob.titulo === e.nombre || ob.titulo.split(" · ")[0] === e.nombre)) ob.titulo = ob.titulo.replace(e.nombre, t.trim()); e.nombre = t.trim(); guardar(); render(); toast("Espacio renombrado", snap); }; });
   $("#bChipNuevo").onclick = () => { const n = prompt("Nombre del nuevo espacio (un trabajo, un proyecto grande, lo personal…)"); if(!n || !n.trim()) return; espacioSel = nuevoEspacio(n.trim()); localStorage.setItem(LS_ESP, espacioSel); guardar(); render(); };
   $("#arbol").style.setProperty("--ce", colorEsp(espacioSel));
   if(modoArbolRender()) return;
@@ -585,7 +589,7 @@ function renderArbol(){
   for(const r of rs){ const cs = hijosVivos(r.id); const hechos = cs.filter(c=>c.estado==="hecho").length;
     h += `<section class="raiz ${r.id===raizMovil?'movilOn':''}" data-raiz="${r.id}"><h2 draggable="true" data-asa="${r.id}"><span class="asa" title="Arrastra para mover la columna">⋮⋮</span><span class="titulo-raiz" data-ren="${r.id}" title="Clic para renombrar">${esc(r.titulo)}</span><small>${r.paralelo ? '<span title="En paralelo">∥ </span>' : ''}${hechos}/${cs.length}</small><button class="mas" data-menu="${r.id}" title="Menú">···</button></h2><div class="cuadros" data-lista="${r.id}">`;
     for(const c of cs){ const nh = hijosVivos(c.id);
-      h += `<div class="cuadro ${c.estado} ${c.id===selId?'sel':''}" draggable="true" data-id="${c.id}"><div class="t">${c.importante?'<span style="color:#c9a227">★</span> ':''}${esc(c.titulo)}</div><div class="m">${c.plazo?('<span>▸ '+fechaCorta(c.plazo)+'</span>'):''}${c.estado==='activo'&&nh.length?('<span>'+nh.filter(x=>x.estado==='hecho').length+'/'+nh.length+' pasos</span>'):''}${c.estado==='disponible'?'<span>disponible</span>':''}</div>${c.notas&&c.notas.length?'<div class="hijos">✎'+c.notas.length+'</div>':''}</div>`; }
+      h += `<div class="cuadro ${c.estado} ${c.id===selId?'sel':''}" draggable="true" data-id="${c.id}"><div class="t">${c.importante?'<span style="color:#c9a227">★</span> ':''}${esc(c.titulo)}</div><div class="m">${c.plazo?('<span>▸ '+fechaCorta(c.plazo)+'</span>'):''}${c.estado==='activo'&&nh.length?('<span>'+nh.filter(x=>x.estado==='hecho').length+'/'+nh.length+' pasos</span>'):''}${c.estado==='disponible'?'<span>disponible</span>':''}</div>${tgHtml(c, c.id, false)}${c.notas&&c.notas.length?'<div class="hijos">✎'+c.notas.length+'</div>':''}</div>`; }
     h += `</div><button class="masCuadro" data-nuevo="${r.id}">+ cuadro</button></section>`; }
   if(!rs.length) h += `<div class="aviso" style="align-self:center;max-width:320px">Este espacio está vacío. Crea su primera raíz o pídele a Claude que te lo organice.</div>`;
   h += `<button class="nuevaRaiz" id="bNuevaRaiz">+ raíz</button></div>`; arbol.innerHTML = h;
@@ -666,7 +670,7 @@ function renderPanel(){
     setTimeout(() => document.addEventListener("click", () => m.remove(), { once:true }), 0); };
   let h = arch ? `<div class="archivado">Archivado el ${fechaCorta(arch)}.${n.archivado ? '<button class="btn" data-a="restaurar" style="margin-left:auto">Restaurar</button>' : ''}</div>` : "";
   const etiq = n.tipo === "raiz" ? "Cuadros" : "Pasos";
-  let main = `<div class="chipsF"><span class="chip ${n.estado}">${n.estado}</span>${n.importante ? '<span class="chip activo">★ importante</span>' : ''}${n.plazo ? '<span class="chip ' + (n.plazo < hoy() && n.estado !== "hecho" ? "vencido" : "") + '">plazo ' + fechaCorta(n.plazo) + '</span>' : ''}${n.inicio ? '<span class="chip">desde ' + fechaCorta(n.inicio) + '</span>' : ''}${n.cerrado ? '<span class="chip hecho">hecho ' + fechaCorta(n.cerrado) + '</span>' : ''}${n.hecho_cuando ? '<span class="chip" title="Hecho cuando…">✓ ' + esc(n.hecho_cuando) + '</span>' : ''}</div>`;
+  let main = `<div class="chipsF">${tgHtml(n, n.id, true)}</div><div class="chipsF"><span class="chip ${n.estado}">${n.estado}</span>${n.importante ? '<span class="chip activo">★ importante</span>' : ''}${n.plazo ? '<span class="chip ' + (n.plazo < hoy() && n.estado !== "hecho" ? "vencido" : "") + '">plazo ' + fechaCorta(n.plazo) + '</span>' : ''}${n.inicio ? '<span class="chip">desde ' + fechaCorta(n.inicio) + '</span>' : ''}${n.cerrado ? '<span class="chip hecho">hecho ' + fechaCorta(n.cerrado) + '</span>' : ''}${n.hecho_cuando ? '<span class="chip" title="Hecho cuando…">✓ ' + esc(n.hecho_cuando) + '</span>' : ''}</div>`;
   main += `<div><div class="cabPasos"><h4>${etiq}</h4><span>${hechos} de ${hs.length}</span></div>${hs.length ? `<div class="progreso" style="margin:8px 0 10px"><i style="width:${Math.round(100*hechos/Math.max(1,hs.length))}%"></i></div>` : '<div style="height:8px"></div>'}<div class="lista" id="listaPasos">`;
   hs.forEach(p => { main += `<div class="paso ${p.estado}" data-abrir="${p.id}" draggable="true"><button class="check" data-check="${p.id}" title="${p.estado === 'hecho' ? 'Reabrir' : 'Marcar hecho'}" aria-label="Marcar hecho">✓</button><span class="t">${p.importante ? '<span style="color:#c9a227">★</span> ' : ''}${esc(p.titulo)}${p.plazo ? '<small class="mono" style="color:var(--grisClaro);font-size:10px;margin-left:8px">' + fechaCorta(p.plazo) + '</small>' : ''}</span><span class="asa" title="Arrastra para ordenar">⋮⋮</span><button class="x" data-x="${p.id}" title="Eliminar">✕</button></div>`; });
   main += `</div>`;
@@ -716,16 +720,17 @@ function porMeses(arr){
   const g = {}; for(const b of arr){ const k = (b.procesado || b.fecha || "").slice(0,7); (g[k] = g[k] || []).push(b); }
   return Object.keys(g).sort().reverse().map(k => ({ k, items: g[k] }));
 }
-function itemHtml(b){ return `<div class="item ${b.importante?'imp':''}" data-b="${b.id}"><button class="estrella ${b.importante?'on':''}" data-imp="${b.id}" title="Importante">★</button><div class="tx">${esc(b.texto)}<div class="f">${fechaCorta(b.fecha)}${b.destino?' · '+esc(b.destino):''}</div></div><button class="x" data-xb="${b.id}" title="Borrar">✕</button></div>`; }
+function itemHtml(b){ return `<div class="item ${b.importante?'imp':''}" data-b="${b.id}"><button class="estrella ${b.importante?'on':''}" data-imp="${b.id}" title="Importante">★</button><div class="tx">${esc(b.texto)}<div class="f">${fechaCorta(b.fecha)}${b.destino?' · '+esc(b.destino):''}</div></div>${tgHtml(b, "band:" + b.id, true)}<button class="x" data-xb="${b.id}" title="Borrar">✕</button></div>`; }
 function renderBandeja(){
   const pend = datos.bandeja.filter(b => b.estado === "pendiente"), alg = datos.bandeja.filter(b => b.estado === "algundia"), arch = datos.bandeja.filter(b => b.estado === "archivado");
-  $("#bandejaLista").innerHTML = pend.length ? pend.map(itemHtml).join("") : '<div class="aviso">Bandeja vacía. Bien.</div>';
+  const usadas = usadasEn(pend); if(bandejaEtq && !usadas.includes(bandejaEtq)) bandejaEtq = null; const vis = bandejaEtq ? pend.filter(b => (b.etq||[]).includes(bandejaEtq)) : pend;
+  $("#bandejaLista").innerHTML = filtroEtqHtml(usadas, bandejaEtq, "data-fband") + (vis.length ? vis.map(itemHtml).join("") : '<div class="aviso">Bandeja vacía. Bien.</div>');
   const mesAct = hoy().slice(0,7);
   const grupos = (arr, tipo) => arr.length ? porMeses(arr).map(g => { const [y,m] = g.k.split("-"); return `<details class="mesBand" ${g.k===mesAct?'open':''}><summary>${m ? mayus(MESES[+m-1]) + " " + y : "Sin fecha"} <small>${g.items.length}</small><button class="btn sec" data-vaciar="${tipo}|${g.k}">Vaciar mes</button></summary><div class="lista">${g.items.map(itemHtml).join("")}</div></details>`; }).join("") : '<div class="aviso" style="padding:8px 0">Nada aquí.</div>';
   $("#bandejaAlgunLista").innerHTML = grupos(alg, "algundia"); $("#nAlgun").textContent = alg.length;
   $("#bandejaArchLista").innerHTML = grupos(arch, "archivado"); $("#nArch").textContent = arch.length;
   const v = $("#vBandeja");
-  v.querySelectorAll("[data-b]").forEach(el => el.onclick = (e) => { if(e.target.closest("[data-imp],[data-xb]")) return; abrirBandeja(el.dataset.b); });
+  v.querySelectorAll("[data-b]").forEach(el => el.onclick = (e) => { if(e.target.closest("[data-imp],[data-xb],.tgs")) return; abrirBandeja(el.dataset.b); });
   v.querySelectorAll("[data-imp]").forEach(b => b.onclick = (e) => { e.stopPropagation(); toggleImportante(b.dataset.imp, true); guardar(); render(); });
   v.querySelectorAll("[data-xb]").forEach(b => b.onclick = (e) => { e.stopPropagation(); const snap = foto(); procesar(b.dataset.xb, "borrar"); guardar(); render(); toast("Borrado", snap); });
   v.querySelectorAll("[data-vaciar]").forEach(b => b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const [tipo, k] = b.dataset.vaciar.split("|"); const quitar = datos.bandeja.filter(x => x.estado === tipo && (x.procesado || x.fecha || "").slice(0,7) === k);
@@ -793,7 +798,7 @@ function renderArchivo(){
 }
 
 /* ---------- ajustes ---------- */
-function renderAjustes(){ renderRepetidasAjustes();
+function renderAjustes(){ renderRepetidasAjustes(); renderEtiquetasAjustes();
   const ak = $("#apiKey"); if(document.activeElement !== ak) ak.value = localStorage.getItem(LS_API) || "";
   $("#modelo").value = localStorage.getItem(LS_MODELO) || "claude-sonnet-5-5"; $("#bDropbox").textContent = localStorage.getItem(LS_RT) ? "Dropbox conectado" : "Conectar Dropbox";
   const es = espacios();
@@ -890,10 +895,10 @@ CRITERIOS. Propón cambios solo cuando Pablo pida organizar, planificar, desglos
 PLANIFICAR UN DÍA: pocas cosas (4-6 en total), lo vencido e importante primero; respeta las citas fijas (antes de las 14:00 son de mañana); mezcla espacios con criterio; usa "agendar" con refs de lo que ya existe (pasos activos, cuadros, tareas, bandeja) y "tarea" solo para lo que no existe.
 PLANIFICAR UNA SEMANA: reparte de lunes a viernes con huecos libres, no llenes el fin de semana salvo que lo pida, usa franja "sinhora" si no hace falta concretar.`;
 function contextoRaiz(){
-  const n = datos.nodos.filter(x => vivo(x)).map(x => { const o = { id:x.id, padre:x.padre, tipo:x.tipo, titulo:x.titulo, estado:x.estado, orden:x.orden }; for(const k of ["hecho_cuando","inicio","plazo","importante","cerrado"]) if(x[k]!=null) o[k]=x[k]; if(x.pagina) o.pagina = x.pagina.slice(0, 600); if(x.paralelo) o.paralelo = true; if(x.notas&&x.notas.length) o.notas = x.notas.slice(0,3).map(z=>z.fecha+": "+z.texto); return o; });
+  const n = datos.nodos.filter(x => vivo(x)).map(x => { const o = { id:x.id, padre:x.padre, tipo:x.tipo, titulo:x.titulo, estado:x.estado, orden:x.orden }; for(const k of ["hecho_cuando","inicio","plazo","importante","cerrado"]) if(x[k]!=null) o[k]=x[k]; if(x.pagina) o.pagina = x.pagina.slice(0, 600); if(x.paralelo) o.paralelo = true; if(x.etq) o.etq = x.etq; if(x.notas&&x.notas.length) o.notas = x.notas.slice(0,3).map(z=>z.fecha+": "+z.texto); return o; });
   const h = hoy(); const ag = {}; for(let i=-1;i<14;i++){ const f = sumar(h, i); const d = datos.agenda[f]; if(d) ag[f] = { manana:d.manana||[], tarde:d.tarde||[], sinhora:d.sinhora||[], hecho:d.hecho||[] }; }
   return JSON.stringify({ hoy: h, dia_semana: DIAS[dow(h)], espacios: espacios().map(e => ({ id:e.id, nombre:e.nombre })), nodos: n,
-    bandeja: datos.bandeja.filter(b => b.estado !== "archivado").map(b => ({ id:b.id, fecha:b.fecha, texto:b.texto, estado:b.estado, importante:b.importante })),
+    bandeja: datos.bandeja.filter(b => b.estado !== "archivado").map(b => ({ id:b.id, fecha:b.fecha, texto:b.texto, estado:b.estado, importante:b.importante, etq:b.etq })),
     notas: contextoNotas(), repetidas: datos.repetidas,
     tareas: datos.tareas.filter(t => !t.hecho && !(t.rep && agendadoEn("tarea:" + t.id, sumar(h, 1)))).map(t => ({ id:t.id, titulo:t.titulo, espacio:t.espacio, importante:t.importante })),
     eventos: datos.eventos.filter(e => e.fecha >= sumar(h,-14) && e.fecha <= sumar(h,60)), agenda: ag, ultimaRevision: datos.ultimaRevision, revisiones: (datos.revisiones||[]).slice(0,3) });

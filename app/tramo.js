@@ -95,19 +95,20 @@ function instalarPaginaFicha(n, c){
 function abrirNota(id, modo){ notaSel = id; notaModo = modo || "ver"; ir("notas"); }
 function renderNotas(){
   const el = q("#notas"); const f = norm(notaFiltro);
-  const ps = (datos.paginas||[]).slice().sort((a,b) => (b.tocado||"").localeCompare(a.tocado||"")).filter(p => !f || norm(p.titulo + " " + p.texto).includes(f));
+  const ps = (datos.paginas||[]).slice().sort((a,b) => (b.tocado||"").localeCompare(a.tocado||"")).filter(p => (!f || norm(p.titulo + " " + p.texto).includes(f)) && (!notaEtq || (p.etq||[]).includes(notaEtq)));
   const deNodos = datos.nodos.filter(n => n.pagina && vivo(n) && (!f || norm(n.titulo + " " + n.pagina).includes(f)));
   if(notaSel && !pagina(notaSel)) notaSel = null;
   if(!notaSel && ps.length && window.innerWidth > 720) notaSel = ps[0].id;
   const p = notaSel ? pagina(notaSel) : null;
-  let izq = `<div class="acciones"><input id="notaBuscar" placeholder="Filtrar notas…" value="${esc(notaFiltro)}" style="flex:1" /><button class="btn act" id="bNuevaNota">+ Nota</button></div><div class="lista" style="margin-top:10px">`;
-  izq += ps.map(x => `<div class="notaIt ${x.id === notaSel ? 'on' : ''}" data-nota="${x.id}"><b>${esc(x.titulo)}</b><small>${esc((x.texto||"").replace(/[#*\[\]`>-]/g,"").slice(0,70))}</small></div>`).join("") || `<div class="aviso">${f ? "Nada con ese texto." : "Aún no hay notas. Crea la primera: apuntes de un curso, el acta de una reunión, una idea larga."}</div>`;
+  let izq = `<div class="acciones"><input id="notaBuscar" placeholder="Filtrar notas…" value="${esc(notaFiltro)}" style="flex:1" /><button class="btn act" id="bNuevaNota">+ Nota</button></div>${filtroEtqHtml(usadasEn(datos.paginas||[]), notaEtq, "data-fnota")}<div class="lista" style="margin-top:10px">`;
+  izq += ps.map(x => `<div class="notaIt ${x.id === notaSel ? 'on' : ''}" data-nota="${x.id}"><b>${esc(x.titulo)}</b><small>${esc((x.texto||"").replace(/[#*\[\]`>-]/g,"").slice(0,70))}</small>${tgHtml(x, "nota:" + x.id, false)}</div>`).join("") || `<div class="aviso">${f ? "Nada con ese texto." : "Aún no hay notas. Crea la primera: apuntes de un curso, el acta de una reunión, una idea larga."}</div>`;
   if(deNodos.length) izq += `<div class="etq" style="margin:14px 0 4px">Páginas de cuadros</div>` + deNodos.map(n => `<div class="notaIt" data-abrenodo="${n.id}"><b>${esc(n.titulo)}</b><small>${esc(ruta(n.padre).join(" › "))}</small></div>`).join("");
   izq += `</div>`;
   let der;
   if(!p) der = `<div class="aviso" style="padding:40px 0;text-align:center">Elige una nota o crea una nueva.<br>Dentro de cualquier texto, [[Título]] enlaza con otra nota o con un cuadro del árbol.</div>`;
   else {
     der = `<div class="acciones"><button class="btn sec soloMovil" id="bNotaVolver">←</button><input id="notaTit" value="${esc(p.titulo)}" style="flex:1;font-size:18px;font-weight:600" /><span class="seg"><button data-nm="ver" class="${notaModo==='ver'?'on':''}">Ver</button><button data-nm="editar" class="${notaModo==='editar'?'on':''}">Editar</button></span><button class="btn rojo" id="bNotaDel" title="Eliminar nota">✕</button></div>`;
+    der += `<div>${tgHtml(p, "nota:" + p.id, true)}</div>`;
     der += notaModo === "editar"
       ? `<textarea class="pagEdit grande" id="notaTxt" placeholder="Escribe en Markdown: # título, - lista, - [ ] casilla, **negrita**, [[Enlace a un cuadro o a otra nota]]…">${esc(p.texto||"")}</textarea><div class="aviso">Se guarda sola.</div>`
       : `<div class="md hoja">${p.texto ? mdHtml(p.texto) : '<span class="aviso">Nota vacía. Pulsa Editar para escribir.</span>'}</div>`;
@@ -133,12 +134,12 @@ function abrirBuscador(){ const b = q("#buscador"); b.classList.add("open"); con
 function cerrarBuscador(){ q("#buscador").classList.remove("open"); }
 function buscar(txt){
   const f = norm(txt); if(f.length < 2) return [];
-  const out = []; const coincide = (s) => norm(s).includes(f);
+  const ft = f.replace(/^#/, ""); const out = []; const coincide = (s) => norm(s).includes(f); const conEtq = (o) => (o.etq||[]).some(t => norm(t).includes(ft)); const etqTxt = (o) => (o.etq||[]).length ? " · #" + o.etq.join(" #") : "";
   const trozo = (s) => { const i = norm(s).indexOf(f); if(i < 0) return ""; return (i > 30 ? "…" : "") + String(s).slice(Math.max(0, i - 30), i + 60).replace(/\n/g, " "); };
-  for(const n of datos.nodos){ if(n.tipo === "contexto") continue; const enT = coincide(n.titulo), tx = textoDeNodo(n); if(enT || coincide(tx) || coincide(n.hecho_cuando||"")){ const e = espacioDe(n.id); out.push({ k: n.tipo === "objetivo" ? "espacio" : n.tipo, t:n.titulo, s: enT ? [e && e.nombre, ...ruta(n.padre)].filter(Boolean).join(" › ") + (archivadoEf(n) ? " · archivado" : "") : trozo(tx), c: colorEsp(e && e.id), abre: () => abrirClave(n.id), peso: enT ? 0 : 2 }); } }
-  for(const p of (datos.paginas||[])){ const enT = coincide(p.titulo); if(enT || coincide(p.texto)) out.push({ k:"nota", t:p.titulo, s: enT ? "nota" : trozo(p.texto), c:"var(--grisBloque)", abre: () => abrirNota(p.id), peso: enT ? 0 : 2 }); }
-  for(const t of datos.tareas) if(coincide(t.titulo)) out.push({ k:"tarea", t:t.titulo, s: t.hecho ? "hecha" : "tarea suelta", c: colorEsp(t.espacio), abre: () => abrirTarea(t.id), peso:1 });
-  for(const b of datos.bandeja) if(coincide(b.texto)) out.push({ k:"bandeja", t:b.texto, s: b.estado, c:"var(--ocre)", abre: () => abrirBandeja(b.id), peso:1 });
+  for(const n of datos.nodos){ if(n.tipo === "contexto") continue; const enT = coincide(n.titulo), tx = textoDeNodo(n); if(enT || coincide(tx) || coincide(n.hecho_cuando||"") || conEtq(n)){ const e = espacioDe(n.id); out.push({ k: n.tipo === "objetivo" ? "espacio" : n.tipo, t:n.titulo, s: enT ? [e && e.nombre, ...ruta(n.padre)].filter(Boolean).join(" › ") + (archivadoEf(n) ? " · archivado" : "") : trozo(tx), c: colorEsp(e && e.id), abre: () => abrirClave(n.id), peso: enT ? 0 : 2 }); } }
+  for(const p of (datos.paginas||[])){ const enT = coincide(p.titulo); if(enT || coincide(p.texto) || conEtq(p)) out.push({ k:"nota", t:p.titulo, s: (enT || !coincide(p.texto) ? "nota" : trozo(p.texto)) + etqTxt(p), c:"var(--grisBloque)", abre: () => abrirNota(p.id), peso: enT ? 0 : 2 }); }
+  for(const t of datos.tareas) if(coincide(t.titulo) || conEtq(t)) out.push({ k:"tarea", t:t.titulo, s: (t.hecho ? "hecha" : "tarea suelta") + etqTxt(t), c: colorEsp(t.espacio), abre: () => abrirTarea(t.id), peso:1 });
+  for(const b of datos.bandeja) if(coincide(b.texto) || conEtq(b)) out.push({ k:"bandeja", t:b.texto, s: b.estado + etqTxt(b), c:"var(--ocre)", abre: () => abrirBandeja(b.id), peso:1 });
   for(const ev of datos.eventos) if(coincide(ev.texto)) out.push({ k:"cita", t:ev.texto, s: fechaCorta(ev.fecha) + (ev.hora ? " " + ev.hora : ""), c:"var(--azul)", abre: () => { calMes = ev.fecha.slice(0,7); ir("calendario"); abrirDia(ev.fecha); }, peso:1 });
   return out.sort((a,b) => a.peso - b.peso).slice(0, 40);
 }
@@ -261,11 +262,12 @@ function renderRepetidasAjustes(){
 }
 
 /* ---------- Claude: operaciones y contexto nuevos ---------- */
-function contextoNotas(){ return (datos.paginas||[]).map(p => ({ id:p.id, titulo:p.titulo, texto:(p.texto||"").slice(0, 800) })); }
+function contextoNotas(){ return (datos.paginas||[]).map(p => ({ id:p.id, titulo:p.titulo, texto:(p.texto||"").slice(0, 800), etq:p.etq })); }
 function describirExtra(o){
   if(o.op === "crear_nota") return "Crear nota «" + o.titulo + "»";
   if(o.op === "escribir_pagina"){ const n = nodo(o.id) || pagina(o.id); return "Escribir la página de «" + (n ? n.titulo : o.id) + "»"; }
   if(o.op === "paralelo"){ const n = nodo(o.id); return (o.valor === false ? "Poner en cadena " : "Poner en paralelo ") + "«" + (n ? n.titulo : o.id) + "»"; }
+  if(o.op === "etiquetar"){ const x = objEtq(o.ref); return "Etiquetar «" + (x ? (x.titulo || x.texto) : o.ref) + "» · #" + (o.etiquetas||[]).join(" #"); }
   if(o.op === "repetir") return "Tarea repetida «" + o.titulo + "» · " + textoRep({ tipo:o.frecuencia, dias:(o.dias||[]).map(d => d - 1), diaMes:o.dia_mes });
   return null;
 }
@@ -273,6 +275,7 @@ function aplicarExtra(o, res, nuevos){
   if(o.op === "crear_nota"){ if(!o.titulo) return false; const p = nuevaPagina(o.titulo, o.texto || "", espacio(res(o.espacio)) ? res(o.espacio) : null); nuevos["nuevo:" + o.titulo] = "nota:" + p.id; return true; }
   if(o.op === "escribir_pagina"){ const id = res(o.id); const n = nodo(id); if(n){ n.pagina = o.texto || ""; n.tocado = hoy(); return true; } const p = pagina(String(id).replace(/^nota:/, "")); if(p){ p.texto = o.texto || ""; p.tocado = ahora(); return true; } return false; }
   if(o.op === "paralelo"){ const id = res(o.id); if(!nodo(id)) return false; ponerParalelo(id, o.valor !== false); return true; }
+  if(o.op === "etiquetar"){ const ref = res(o.ref); if(!objEtq(ref)) return false; for(const t of (o.etiquetas||[])) ponerEtq(ref, t, true); return true; }
   if(o.op === "repetir"){ if(!o.titulo) return false; nuevaRepetida({ titulo:o.titulo, tipo:o.frecuencia, dias:(o.dias||[]).map(d => d - 1), diaMes:o.dia_mes, franja:o.franja, espacio:res(o.espacio) }); return true; }
   return false;
 }
@@ -286,4 +289,47 @@ Operaciones nuevas:
 - {"op":"escribir_pagina","id":"<id de nodo o de nota>","texto":"<Markdown completo, sustituye al anterior>"}
 - {"op":"repetir","titulo":"...","frecuencia":"diaria|laborables|semanal|mensual","dias":[1-7 con 1=lunes, solo semanal],"dia_mes":1-31,"franja":"manana|tarde|sinhora","espacio":"<id>"}
 - {"op":"paralelo","id":"<id de raíz o cuadro>","valor":true}  (los nodos con "paralelo":true no bloquean a sus hijos: varios cuadros o pasos pueden estar activos a la vez. Úsalo en raíces que son proyectos que avanzan por varios frentes; deja en cadena lo que tiene orden, como un curso.)
+- {"op":"etiquetar","ref":"<id de nodo | tarea:<id> | band:<id> | nota:<id>>","etiquetas":["facturas","urgente"]}  (añade etiquetas; cualquier elemento puede llevar "etq": [...]. En "capturar" y "tarea" puedes escribir #etiqueta dentro del texto y se convierte sola.)
 Cuando Pablo te pase apuntes, un temario o un acta, guarda el contenido como nota o como página del cuadro correspondiente, bien estructurado y enlazado, además de crear los cuadros y pasos que toquen.`;
+
+/* ============================================================
+   3.1 · Etiquetas (bandeja, notas, tareas y cuadros)
+   datos.etiquetas: [{ nombre, color }] · cada elemento lleva etq: ["nombre"]
+   ============================================================ */
+const PALETA_ETQ = ["#5b80d0","#eb9a62","#5aa882","#d9695a","#a77bd8","#3fb0c9","#e3b655","#8a877f","#d16ba5","#7c9a3e"];
+let bandejaEtq = null, notaEtq = null;
+function limpiaEtq(t){ return String(t||"").trim().replace(/^#/, "").toLowerCase().replace(/\s+/g, "-").replace(/[^\p{L}\p{N}_-]/gu, "").slice(0, 24); }
+function etiqueta(nombre){ return (datos.etiquetas||[]).find(e => e.nombre === nombre); }
+function asegurarEtq(nombre){ nombre = limpiaEtq(nombre); if(!nombre) return null; if(!etiqueta(nombre)) datos.etiquetas.push({ nombre, color: PALETA_ETQ[datos.etiquetas.length % PALETA_ETQ.length] }); return nombre; }
+function colorEtq(nombre){ const e = etiqueta(nombre); return e ? e.color : "#8a877f"; }
+function sacarEtq(texto){ const etq = []; const limpio = String(texto||"").replace(/(^|\s)#([\p{L}\p{N}_-]{2,24})/gu, (m, a, b) => { const n = asegurarEtq(b); if(n && !etq.includes(n)) etq.push(n); return a; }).replace(/\s{2,}/g, " ").trim(); return { texto: limpio || String(texto||"").trim(), etq }; }
+function objEtq(clave){ clave = String(clave); if(clave.startsWith("band:")) return itemBandeja(clave.slice(5)); if(clave.startsWith("tarea:")) return tarea(clave.slice(6)); if(clave.startsWith("nota:")) return pagina(clave.slice(5)); return nodo(clave); }
+function ponerEtq(clave, nombre, on){ const o = objEtq(clave); nombre = asegurarEtq(nombre); if(!o || !nombre) return; const s = new Set(o.etq || []); if(on === undefined ? !s.has(nombre) : on) s.add(nombre); else s.delete(nombre); if(s.size) o.etq = [...s]; else delete o.etq; }
+function tgHtml(o, clave, editable){ const e = (o && o.etq) || []; if(!e.length && !editable) return ""; return `<span class="tgs">${e.map(n => `<span class="tg" style="--e:${colorEtq(n)}">${esc(n)}</span>`).join("")}${editable ? `<button class="tgMas" data-etq="${esc(clave)}" title="Etiquetas">${e.length ? "+" : "+ etiqueta"}</button>` : ""}</span>`; }
+function filtroEtqHtml(usadas, activa, attr){ if(!usadas.length) return ""; return `<div class="tgFiltro"><span class="etq">Etiquetas</span>${usadas.map(n => `<span class="tg ${activa === n ? 'on' : ''} ${activa && activa !== n ? 'off' : ''}" ${attr}="${esc(n)}" style="--e:${colorEtq(n)};cursor:pointer">${esc(n)}</span>`).join("")}${activa ? `<a class="lnk" ${attr}="">quitar filtro</a>` : ""}</div>`; }
+const usadasEn = (arr) => [...new Set(arr.flatMap(x => x.etq || []))].sort();
+function menuEtq(ancla, clave){
+  document.querySelectorAll(".menuEtq").forEach(m => m.remove());
+  const m = document.createElement("div"); m.className = "menuRaiz menuEtq"; document.body.appendChild(m);
+  const r = ancla.getBoundingClientRect(); m.style.position = "fixed"; m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 240)) + "px"; m.style.top = Math.min(r.bottom + 4, window.innerHeight - 320) + "px"; m.style.zIndex = 80;
+  const pinta = () => { const o = objEtq(clave); if(!o){ m.remove(); return; } const mias = o.etq || [];
+    m.innerHTML = `<input class="tgIn" placeholder="Nueva etiqueta y Enter…" />` + (datos.etiquetas.length ? datos.etiquetas.map(e => `<button data-t="${esc(e.nombre)}"><span class="tg" style="--e:${e.color}">${esc(e.nombre)}</span><span style="margin-left:auto">${mias.includes(e.nombre) ? "✓" : ""}</span></button>`).join("") : `<div class="aviso" style="padding:6px 10px">Aún no hay etiquetas.</div>`);
+    const inp = m.querySelector(".tgIn"); inp.focus();
+    inp.onkeydown = (e) => { e.stopPropagation(); if(e.key === "Enter"){ const n = limpiaEtq(inp.value); if(!n) return; ponerEtq(clave, n, true); guardar(); render(); pinta(); } if(e.key === "Escape") m.remove(); };
+    m.querySelectorAll("[data-t]").forEach(b => b.onclick = (e) => { e.stopPropagation(); ponerEtq(clave, b.dataset.t); guardar(); render(); pinta(); }); };
+  m.onclick = (e) => e.stopPropagation(); pinta();
+  setTimeout(() => document.addEventListener("click", function fuera(e){ if(m.contains(e.target)) return; m.remove(); document.removeEventListener("click", fuera, true); }, true), 0);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-etq]"); if(!b) return; e.preventDefault(); e.stopPropagation(); menuEtq(b, b.dataset.etq); }, true);
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-fband]"); if(a){ e.preventDefault(); e.stopPropagation(); bandejaEtq = a.dataset.fband || null; render(); return; }
+  const n = e.target.closest("[data-fnota]"); if(n){ e.preventDefault(); e.stopPropagation(); notaEtq = n.dataset.fnota || null; renderNotas(); }
+}, true);
+function todosConEtq(){ return [...datos.bandeja, ...datos.tareas, ...datos.nodos, ...(datos.paginas||[])]; }
+function renderEtiquetasAjustes(){
+  const el = q("#ajEtiquetas"); if(!el || !datos) return;
+  el.innerHTML = datos.etiquetas.length ? datos.etiquetas.map((e,i) => `<div class="espRow"><input type="color" value="${e.color}" data-ecol="${i}" title="Color" /><input type="text" value="${esc(e.nombre)}" data-enom="${i}" /><span class="aviso">${todosConEtq().filter(x => (x.etq||[]).includes(e.nombre)).length} usos</span><button class="btn rojo" data-edel="${i}" title="Eliminar etiqueta">✕</button></div>`).join("") : `<div class="aviso">Todavía no hay etiquetas. Créalas escribiendo #facturas al capturar algo, o con el botón «+ etiqueta» de cualquier entrada, nota, tarea o cuadro.</div>`;
+  el.querySelectorAll("[data-ecol]").forEach(x => x.onchange = () => { datos.etiquetas[+x.dataset.ecol].color = x.value; guardar(); render(); });
+  el.querySelectorAll("[data-enom]").forEach(x => x.onchange = () => { const e = datos.etiquetas[+x.dataset.enom]; const n = limpiaEtq(x.value); if(!n || n === e.nombre || etiqueta(n)){ render(); return; } for(const o of todosConEtq()) if(o.etq) o.etq = o.etq.map(t => t === e.nombre ? n : t); e.nombre = n; guardar(); render(); });
+  el.querySelectorAll("[data-edel]").forEach(x => x.onclick = () => { const e = datos.etiquetas[+x.dataset.edel]; const snap = foto(); for(const o of todosConEtq()) if(o.etq){ o.etq = o.etq.filter(t => t !== e.nombre); if(!o.etq.length) delete o.etq; } datos.etiquetas.splice(+x.dataset.edel, 1); if(bandejaEtq === e.nombre) bandejaEtq = null; if(notaEtq === e.nombre) notaEtq = null; guardar(); render(); toast("Etiqueta eliminada", snap); });
+}
