@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.1.1";
+const VERSION = "v3.1.2";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -340,9 +340,15 @@ const ICONOS = {
 };
 const COLOR_FICHA = { notas:"var(--ocre)", mapa:"var(--azul)", crono:"var(--verde)", hoy:"var(--acento)", semana:"var(--azul)", arbol:"var(--verde)", bandeja:"var(--ocre)", calendario:"var(--azul)", revision:"var(--verde)", archivo:"var(--grisBloque)", ajustes:"var(--grisBloque)" };
 function icono(k){ return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${ICONOS[k]||""}</svg>`; }
+function abrirBloque(k){
+  const at = atencion(); const arr = at[k] || []; const nom = { imp:"★ Importante", ven:"Vencido", pro:"Próximos 7 días" }[k]; const vacio = { imp:"Nada marcado como importante. Márcalo con la estrella en cualquier cuadro, tarea o entrada.", ven:"Nada vencido.", pro:"Nada vence en los próximos 7 días." }[k];
+  selId = null; abrirFicha("portada", nom + " · " + arr.length);
+  const c = $("#pCuerpo"); c.innerHTML = `<div class="lista">${arr.length ? arr.map((x,i) => `<div class="paso" data-bi="${i}"><i style="width:10px;height:10px;border-radius:5px;background:${x.c};flex:0 0 auto"></i><span class="t" style="flex:1">${esc(x.t)}<small class="mono" style="display:block;color:var(--grisClaro);font-size:10px">${esc(x.s||"")}</small></span></div>`).join("") : `<div class="aviso">${vacio}</div>`}</div>`;
+  c.querySelectorAll("[data-bi]").forEach(d => d.onclick = () => { const x = arr[+d.dataset.bi]; if(x.nodo) abrir(x.nodo); else if(x.band) abrirBandeja(x.band); else if(x.ir){ cerrarPanel(); ir(x.ir); } });
+}
 function renderInicio(){
   const el = $("#portada"); const at = atencion(); const h = hoy();
-  const col = (cls, tit, arr, vacio) => `<div class="colAt ${cls}"><h4><span>${tit}</span></h4><div class="num">${arr.length}</div>${arr.length ? arr.slice(0,7).map(x => `<div class="it" ${x.nodo?'data-abrirnodo="'+x.nodo+'"':''} ${x.band?'data-abrirband="'+x.band+'"':''} ${x.ir?'data-ir="'+x.ir+'"':''}><i style="background:${x.c}"></i><div>${esc(x.t)}<small>${esc(x.s||'')}</small></div></div>`).join("") + (arr.length>7?'<div class="nada">+'+(arr.length-7)+' más</div>':'') : '<div class="nada">'+vacio+'</div>'}</div>`;
+  const col = (cls, tit, arr, vacio) => `<div class="colAt ${cls}" data-bloque="${cls}" title="Ver la lista"><h4><span>${tit}</span></h4><div class="num">${arr.length}</div>${arr.length ? arr.slice(0,7).map(x => `<div class="it" ${x.nodo?'data-abrirnodo="'+x.nodo+'"':''} ${x.band?'data-abrirband="'+x.band+'"':''} ${x.ir?'data-ir="'+x.ir+'"':''}><i style="background:${x.c}"></i><div>${esc(x.t)}<small>${esc(x.s||'')}</small></div></div>`).join("") + (arr.length>7?'<div class="nada">+'+(arr.length-7)+' más</div>':'') : '<div class="nada">'+vacio+'</div>'}</div>`;
   const plan = planDe(h); const hechas = plan.filter(x => x.franja === "hecho").length; const act = activosHoy();
   const semL = lunesDe(h); let semT = 0, semH = 0; for(let i=0;i<7;i++){ const p = planDe(sumar(semL,i)); semT += p.length; semH += p.filter(x => x.franja === "hecho").length; }
   const pend = datos.bandeja.filter(b => b.estado === "pendiente").length;
@@ -366,6 +372,7 @@ function renderInicio(){
   el.innerHTML = `<div class="arriba">${col("imp","★ Importante",at.imp,"nada marcado")}${col("ven","Vencido",at.ven,"nada vencido")}${col("pro","Próximos 7 días",at.pro,"nada esta semana")}${renderCal(h.slice(0,7), "medio")}</div>
     <div class="fichas">${fichas.map((f,i) => `<div class="ficha ${f.grande?'grande':''}" data-ir="${f.ir}" style="--fc:${COLOR_FICHA[f.k]||'var(--tinta)'}"><div class="top">${icono(f.k)}<span class="nom">${esc(texto("f_"+f.k))}</span><span class="num">${String(i+1).padStart(2,'0')}</span></div>${f.lista && f.lista.length ? `<div class="lista">${f.lista.map(x => `<div><i style="background:${x.c}"></i><span>${esc(x.t)}</span></div>`).join("")}</div>` : ''}<h3 data-ed="f_${f.k}">${esc(texto("f_"+f.k))}</h3><div class="dato">${esc(f.dato)}</div></div>`).join("")}</div>`;
   const calEl = el.querySelector(".cal"); calEl.onclick = (e) => { const dd = e.target.closest("[data-dia]"); if(dd){ calDia = dd.dataset.dia; calMes = calDia.slice(0,7); ir("calendario"); abrirDia(calDia); return; } calMes = h.slice(0,7); ir("calendario"); };
+  el.querySelectorAll("[data-bloque]").forEach(x => x.onclick = (e) => { if(e.target.closest(".it")) return; abrirBloque(x.dataset.bloque); });
   el.querySelectorAll("[data-abrirnodo]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrir(x.dataset.abrirnodo); });
   el.querySelectorAll("[data-abrirband]").forEach(x => x.onclick = (e) => { e.stopPropagation(); abrirBandeja(x.dataset.abrirband); });
   el.querySelectorAll("[data-ed]").forEach(x => editable(x, texto(x.dataset.ed), v => setTexto(x.dataset.ed, v)));

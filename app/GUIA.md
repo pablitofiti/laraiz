@@ -82,3 +82,6 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 
 ## 3.1.1 · Color por raíz
 - Menú ··· de la raíz → Color…: eliges uno de la paleta u otro cualquiera. Lo usan la línea de la raíz, la banda de sus cuadros y sus tarjetas en Hoy, Semana, Mapa y Cronograma. «Como el espacio» lo quita.
+
+## 3.1.2
+- Los bloques Importante, Vencido y Próximos 7 días de la portada se pueden pulsar: abren la lista completa (en el móvil antes solo mostraban el número).
