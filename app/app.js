@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.0.3";
+const VERSION = "v3.0.4";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -244,7 +244,7 @@ function porHacer(){
     if(!ok) continue; const e = espacioDe(n.id); if(e && porEsp[e.id]) porEsp[e.id].push(n);
   }
   const peso = (n) => (n.estado === "activo" ? 0 : 2) - (n.importante ? 1 : 0); // activos e importantes primero
-  const out = espacios().flatMap(e => porEsp[e.id].sort((a,b) => peso(a) - peso(b) || (a.plazo||"9999").localeCompare(b.plazo||"9999")).map(n => n.id));
+  const out = espacios().flatMap(e => porEsp[e.id].sort((a,b) => peso(a) - peso(b) || (a.plazo||"9999").localeCompare(b.plazo||"9999")).map(n => n.id)).filter((id, _, arr) => { let p = nodo(id).padre; while(p){ if(arr.includes(p)) return false; p = (nodo(p)||{}).padre; } return true; });
   const man = sumar(hoy(), 1);
   for(const t of datos.tareas) if(!t.hecho && !(t.rep && agendadoEn("tarea:" + t.id, man))) out.push("tarea:" + t.id);
   for(const b of datos.bandeja) if(b.estado === "pendiente") out.push("band:" + b.id);
@@ -423,11 +423,16 @@ function chipsEspacios(conteo){
   return `<div class="chips">${espacios().map(e => `<span class="chipEsp ${ocultos.has(e.id)?'off':'on'}" data-filtro="${e.id}" title="Mostrar u ocultar"><i style="background:${e.color}"></i>${esc(e.nombre)}${conteo ? `<small>${conteo[e.id]||0}</small>` : ''}</span>`).join("")}<span class="chipEsp nuevo" data-ir="ajustes">+ espacio</span></div>`;
 }
 function visibleRef(ref, f){ const i = refInfo(ref); if(!i) return false; if(i.esp && ocultos.has(i.esp)) return false; if(i.arch && (!f || f >= hoy())) return false; return true; }
+function conSubpasos(set){ for(const r of [...set]) if(nodo(r)) for(const d of descendientes(r)) set.add(d.id); return set; }
+function subpasosHtml(ref){
+  const hs = nodo(ref) ? hijosVivos(ref) : []; if(!hs.length) return "";
+  return `<div class="subs">${hs.map(h => `<div class="sub ${h.estado}"><button class="check" data-subcheck="${h.id}" title="${h.estado === 'hecho' ? 'Reabrir' : 'Marcar hecho'}" aria-label="Marcar hecho">✓</button><span>${esc(h.titulo)}</span></div>`).join("")}</div>`;
+}
 function posit(ref, desde, extra){
   const i = refInfo(ref); if(!i) return ""; extra = extra || {};
   const dia = (g) => DCORTO[dow(g)] + " " + aFecha(g).getDate();
   const etq = extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
-  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${colorEsp(i.esp)}"><div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${esc(i.meta)}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp?' · disponible':''}</span>${etq}</div></div>`;
+  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${colorEsp(i.esp)}"><div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${esc(i.meta)}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
 }
 function evt(e){ return `<div class="evt" data-evento="${e.fecha}">${e.hora?'<b>'+e.hora+'</b>':'<b>·</b>'}${esc(e.texto)}</div>`; }
 function poolHtml(excluir, conOtroDia){
@@ -466,7 +471,7 @@ function renderAgenda(){
   instalarArrastreAgenda(el);
 }
 function renderDia(f){
-  const d = diaLeer(f); const enDia = new Set(["manana","tarde","sinhora","hecho"].flatMap(k => d[k]||[]));
+  const d = diaLeer(f); const enDia = conSubpasos(new Set(["manana","tarde","sinhora","hecho"].flatMap(k => d[k]||[])));
   const conteo = {}; for(const x of planDe(f)){ const i = refInfo(x.ref); if(i && i.esp) conteo[i.esp] = (conteo[i.esp]||0) + 1; }
   const evs = eventosDe(f); const evM = evs.filter(e => !e.hora || e.hora < "14:00"), evT = evs.filter(e => e.hora && e.hora >= "14:00");
   const lista = (k) => (d[k]||[]).filter(r => visibleRef(r, f)).map(r => posit(r, f + "|" + k, { movido: (d.movido||{})[r] })).join("");
@@ -483,6 +488,7 @@ function renderSemana(f){
   const l = lunesDe(f); const dias = [0,1,2,3,4,5,6].map(i => sumar(l,i)); const h0 = hoy();
   const enSemana = new Set(); const conteo = {};
   for(const g of dias){ const d = diaLeer(g); for(const k of ["manana","tarde","sinhora","hecho"]) for(const r of (d[k]||[])){ if(k === "hecho" || !(d.movido||{})[r]) enSemana.add(r); const i = refInfo(r); if(i && i.esp) conteo[i.esp] = (conteo[i.esp]||0) + 1; } }
+  conSubpasos(enSemana);
   let h = chipsEspacios(conteo) + `<div class="tableroSem"><div class="colAg pool" data-drop="pool">${poolHtml(enSemana, false)}</div>`;
   let totT = 0, totH = 0; const porEsp = {};
   for(const g of dias){
@@ -530,7 +536,9 @@ function instalarArrastreAgenda(el){
   el.querySelectorAll(".pos[data-ref]").forEach(p => {
     p.addEventListener("dragstart", (e) => { drag = { ref: p.dataset.ref, desde: p.dataset.desde }; p.classList.add("arrastrando"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag.ref); });
     p.addEventListener("dragend", () => { p.classList.remove("arrastrando"); el.querySelectorAll(".sobre").forEach(x => x.classList.remove("sobre")); drag = null; });
-    p.addEventListener("click", (e) => { e.stopPropagation(); menuPosit(p.dataset.ref, p.dataset.desde, p); });
+    p.addEventListener("click", (e) => { e.stopPropagation(); const sc = e.target.closest("[data-subcheck]");
+      if(sc){ const x = nodo(sc.dataset.subcheck); if(!x) return; const snap = foto(); if(x.estado === "hecho") reabrir(x.id); else if(x.estado === "bloqueado"){ toast("Está bloqueado: termina antes el anterior"); return; } else if(!marcarHecho(x.id)) return; guardar(); render(); if(x.estado === "hecho") toast("Hecho: " + x.titulo, snap); return; }
+      menuPosit(p.dataset.ref, p.dataset.desde, p); });
   });
   el.querySelectorAll("[data-drop]").forEach(z => {
     z.addEventListener("dragover", (e) => { if(!drag) return; e.preventDefault(); e.stopPropagation(); el.querySelectorAll(".sobre").forEach(x => x !== z && x.classList.remove("sobre")); z.classList.add("sobre"); });
