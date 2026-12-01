@@ -112,3 +112,8 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - **Poner el límite al escribir**: `entregar planos >sábado`, `>mañana`, `>12/12`, `>15`. Vale en pasos, cuadros y tareas sueltas. También desde el menú de la tarea («Poner fecha límite…») y, en las tareas sueltas, en su ficha.
 - **Mes con las tareas escritas y en color** (el de su raíz). Hechas, tachadas. Hasta cinco por día y «+N más». Puedes arrastrar una tarea a otro día.
 - **Sin sugerencias del navegador** al escribir en los campos de la app.
+
+
+### Novedades 3.2.2
+
+- Se retira lo de las carpetas de la 3.2.1: «Por hacer» vuelve a funcionar como en la 3.2.0.
