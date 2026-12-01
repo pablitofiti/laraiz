@@ -96,3 +96,10 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 
 ## 3.1.5 · Cierre automático
 - Al marcar el último subpaso de una tarea, la tarea principal se marca hecha sola. Si estaba en la pizarra, pasa a la columna Hecho de hoy. Con Deshacer vuelve atrás.
+
+
+### Novedades 3.1.6
+
+- Arreglado: el menú ··· de la ficha se abría detrás de la ventana y no se veía. Ahora aparece encima.
+- **Paralelo para toda la rama.** «Todo en paralelo» (menú ··· de una raíz, un cuadro o un paso con subpasos) abre de una vez todo lo que cuelga de él: ramas y tareas, sin bloqueos. Lo nuevo que añadas dentro nace ya abierto. «Volver a cadena» lo deshace para esa rama.
+- **Convertir en raíz.** En el menú ··· de un cuadro. Lo sube de nivel con todo lo que lleva dentro: sus pasos pasan a ser cuadros (tarjetas en su columna) y lo demás se queda igual.

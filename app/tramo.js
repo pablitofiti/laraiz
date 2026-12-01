@@ -288,7 +288,7 @@ Operaciones nuevas:
 - {"op":"crear_nota","titulo":"...","texto":"<Markdown, puede llevar [[enlaces]]>"}
 - {"op":"escribir_pagina","id":"<id de nodo o de nota>","texto":"<Markdown completo, sustituye al anterior>"}
 - {"op":"repetir","titulo":"...","frecuencia":"diaria|laborables|semanal|mensual","dias":[1-7 con 1=lunes, solo semanal],"dia_mes":1-31,"franja":"manana|tarde|sinhora","espacio":"<id>"}
-- {"op":"paralelo","id":"<id de raíz o cuadro>","valor":true}  (los nodos con "paralelo":true no bloquean a sus hijos: varios cuadros o pasos pueden estar activos a la vez. Úsalo en raíces que son proyectos que avanzan por varios frentes; deja en cadena lo que tiene orden, como un curso.)
+- {"op":"paralelo","id":"<id de raíz, cuadro o paso con subpasos>","valor":true}  (se aplica a toda la rama que cuelga del nodo; los nodos con "paralelo":true no bloquean a sus hijos: varios cuadros o pasos pueden estar activos a la vez. Úsalo en raíces que son proyectos que avanzan por varios frentes; deja en cadena lo que tiene orden, como un curso.)
 - {"op":"etiquetar","ref":"<id de nodo | tarea:<id> | band:<id> | nota:<id>>","etiquetas":["facturas","urgente"]}  (añade etiquetas; cualquier elemento puede llevar "etq": [...]. En "capturar" y "tarea" puedes escribir #etiqueta dentro del texto y se convierte sola.)
 - Cada raíz puede tener "color" propio (#rrggbb) con {"op":"editar","id":"<raíz>","campos":{"color":"#5b80d0"}}; sin color hereda el del espacio.
 Cuando Pablo te pase apuntes, un temario o un acta, guarda el contenido como nota o como página del cuadro correspondiente, bien estructurado y enlazado, además de crear los cuadros y pasos que toquen.`;
