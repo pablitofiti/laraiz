@@ -125,3 +125,8 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - El clip está en cada paso de la lista de una ficha, en el botón «Agendar» de la ficha, en las tarjetas del Árbol y en el menú de una tarea de la agenda.
 - Al marcar una tarea como hecha, el clip se quita solo. Para quitarlo a mano, vuelve a pulsarlo (o «Quitar de Por hacer» en su menú).
 - Las tareas sueltas y la bandeja siguen saliendo siempre. Lo que ya tenías puesto en un día no se toca.
+
+
+### Novedades 3.3.1
+
+- En las tarjetas de la agenda, debajo del título sale primero **el proyecto** en negrita y luego la carpeta: «CLUB DE PÁDEL FUENGIROLA › INICIAL», para ver de un vistazo de qué proyecto es cada tarea.

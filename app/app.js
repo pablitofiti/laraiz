@@ -8,7 +8,7 @@
      con referencias "id de nodo" | "tarea:<id>" | "band:<id>".
    - tareas: tareas sueltas { id, titulo, espacio, creado, hecho, cerrado }.
    ============================================================ */
-const VERSION = "v3.3.0";
+const VERSION = "v3.3.1";
 const CFG = window.RAIZ_CONFIG || {};
 const RUTA_DROPBOX = CFG.rutaArchivo || "/00_APP TD/raiz.json";
 const LS_DATOS = "raiz.datos", LS_RT = "raiz.dbx.refresh", LS_VERIF = "raiz.dbx.verifier", LS_API = "raiz.api.key", LS_MODELO = "raiz.api.modelo", LS_CHAT = "raiz.chat", LS_ESP = "raiz.espacio";
@@ -237,7 +237,7 @@ function refInfo(ref){
   if(ref.startsWith("tarea:")){ const t = tarea(ref.slice(6)); if(!t) return null; return { tipo:"tarea", titulo:t.titulo, esp:t.espacio, meta:"suelta", plazo:t.plazo || "", hecho:!!t.hecho, importante:t.importante }; }
   if(ref.startsWith("band:")){ const b = itemBandeja(ref.slice(5)); if(!b) return null; return { tipo:"band", titulo:b.texto, esp:null, meta:"bandeja", plazo:"", hecho:b.estado === "archivado", importante:b.importante }; }
   const n = nodo(ref); if(!n) return null; const e = espacioDe(ref); const r = ruta(n.padre);
-  return { tipo:"nodo", titulo:n.titulo, esp:e && e.id, meta:(n.tipo === "paso" ? r.slice(-1)[0] : r[0]) || "", plazo:n.plazo || "", hecho:n.estado === "hecho", importante:n.importante, disp:n.estado === "disponible", arch:!!archivadoEf(n), c: colorNodo(ref), rutaTxt: r.join(" › "), pin: !!n.pin };
+  return { tipo:"nodo", titulo:n.titulo, esp:e && e.id, meta:(n.tipo === "paso" ? r.slice(-1)[0] : r[0]) || "", plazo:n.plazo || "", hecho:n.estado === "hecho", importante:n.importante, disp:n.estado === "disponible", arch:!!archivadoEf(n), c: colorNodo(ref), rutaTxt: r.join(" › "), pin: !!n.pin, proy: r.length >= 2 ? r[1] : (r[0] || "") };
 }
 function dondeEsta(ref, f){ const d = diaLeer(f); for(const k of ["manana","tarde","sinhora","hecho"]) if((d[k]||[]).includes(ref)) return k; return null; }
 function quitarDeDia(f, ref){ const d = datos.agenda[f]; if(!d) return; for(const k of ["manana","tarde","sinhora","hecho"]) if(d[k]) d[k] = d[k].filter(x => x !== ref); if(d.movido) delete d.movido[ref]; }
@@ -474,7 +474,7 @@ function posit(ref, desde, extra){
   const i = refInfo(ref); if(!i) return ""; extra = extra || {};
   const dia = (g) => DCORTO[dow(g)] + " " + aFecha(g).getDate();
   const etq = extra.limite ? `<span class="${i.plazo < hoy() ? 'rojo' : ''}">${textoLimite(i.plazo)}</span>` : extra.movido ? `<span class="rojo">→ ${dia(extra.movido)}</span>` : extra.otroDia ? `<span>→ ${dia(extra.otroDia)}</span>` : extra.franja ? `<span>${FRANJA[extra.franja]}</span>` : "";
-  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp && desde !== "pool"?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${i.c || colorEsp(i.esp)}"><div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${esc(desde === "pool" && i.rutaTxt ? i.rutaTxt : i.meta)}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp && desde !== "pool"?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
+  return `<div class="pos ${i.hecho?'hecho':''} ${i.disp && desde !== "pool"?'disp':''} ${i.tipo==='band'?'band':''} ${extra.movido?'movido':''}" draggable="true" data-ref="${esc(ref)}" data-desde="${desde}" style="--c:${i.c || colorEsp(i.esp)}"><div class="t">${i.importante?'<span style="color:#c9a227">★</span> ':''}${esc(i.titulo)}</div><div class="m"><span>${desde === "pool" && i.rutaTxt ? esc(i.rutaTxt) : (i.proy ? `<b class="prj">${esc(i.proy)}</b>` + (i.meta && i.meta !== i.proy ? " › " + esc(i.meta) : "") : esc(i.meta))}${i.plazo?' · '+fechaCorta(i.plazo):''}${i.disp && desde !== "pool"?' · disponible':''}</span>${etq}${desde === "pool" && i.tipo === "nodo" && hijosVivos(ref).some(h => h.estado !== "hecho") ? `<span>${hijosVivos(ref).filter(h => h.estado !== "hecho").length} subpasos</span>` : ""}</div>${tgHtml(objEtq(ref), ref, false)}${desde !== "pool" && !i.hecho && i.tipo === "nodo" ? subpasosHtml(ref) : ""}</div>`;
 }
 function evt(e){ return `<div class="evt" data-evento="${e.fecha}">${e.hora?'<b>'+e.hora+'</b>':'<b>·</b>'}${esc(e.texto)}</div>`; }
 function poolHtml(excluir, conOtroDia){

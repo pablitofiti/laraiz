@@ -374,7 +374,7 @@ function limitesDe(g){
 }
 function textoLimite(p){ const n = Math.round((aFecha(p) - aFecha(hoy())) / 864e5); if(n < 0) return "venció hace " + (-n) + (n === -1 ? " día" : " días"); if(n === 0) return "vence hoy"; if(n === 1) return "vence mañana"; return (n < 7 ? DIAS[dow(p)] : fechaCorta(p)) + " · quedan " + n + " días"; }
 function tiraLimite(ref){ const i = refInfo(ref); if(!i) return ""; const venc = i.plazo < hoy();
-  return `<div class="pos tira lim ${venc ? 'venc' : ''}" draggable="true" data-ref="${esc(ref)}" data-desde="pool" style="--c:${i.c || colorEsp(i.esp)}" title="${esc(i.titulo)} · ${textoLimite(i.plazo)}">${venc ? '⚠ ' : ''}${esc(i.titulo)}<small>${venc ? 'vencida' : '→ ' + DCORTO[dow(i.plazo)] + ' ' + aFecha(i.plazo).getDate()}</small></div>`; }
+  return `<div class="pos tira lim ${venc ? 'venc' : ''}" draggable="true" data-ref="${esc(ref)}" data-desde="pool" style="--c:${i.c || colorEsp(i.esp)}" title="${esc((i.rutaTxt ? i.rutaTxt + " › " : "") + i.titulo)} · ${textoLimite(i.plazo)}">${venc ? '⚠ ' : ''}${esc(i.titulo)}<small>${venc ? 'vencida' : '→ ' + DCORTO[dow(i.plazo)] + ' ' + aFecha(i.plazo).getDate()}</small></div>`; }
 /* sin sugerencias del navegador en los campos de escritura */
 document.addEventListener("focusin", (e) => { const t = e.target; if(t && t.matches && t.matches("input:not([type=date]):not([type=password]):not([type=checkbox]):not([type=color]):not([type=file]), textarea") && t.getAttribute("autocomplete") !== "off") t.setAttribute("autocomplete", "off"); }, true);
 
