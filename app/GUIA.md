@@ -79,3 +79,6 @@ Todo vive en `raiz.json`. Claude puede leerlo y reescribirlo desde el chat con D
 - Al procesar una entrada de la bandeja, sus etiquetas pasan a la tarea, el paso o el cuadro.
 - **Subpasos dentro de la tarjeta**: al planificar una tarea principal en Hoy o Semana, sus subpasos salen dentro como casillas y ya no aparecen sueltos en «Por hacer».
 - **Renombrar un espacio**: doble clic sobre su pastilla en el Árbol.
+
+## 3.1.1 · Color por raíz
+- Menú ··· de la raíz → Color…: eliges uno de la paleta u otro cualquiera. Lo usan la línea de la raíz, la banda de sus cuadros y sus tarjetas en Hoy, Semana, Mapa y Cronograma. «Como el espacio» lo quita.

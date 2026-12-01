@@ -136,7 +136,7 @@ function buscar(txt){
   const f = norm(txt); if(f.length < 2) return [];
   const ft = f.replace(/^#/, ""); const out = []; const coincide = (s) => norm(s).includes(f); const conEtq = (o) => (o.etq||[]).some(t => norm(t).includes(ft)); const etqTxt = (o) => (o.etq||[]).length ? " · #" + o.etq.join(" #") : "";
   const trozo = (s) => { const i = norm(s).indexOf(f); if(i < 0) return ""; return (i > 30 ? "…" : "") + String(s).slice(Math.max(0, i - 30), i + 60).replace(/\n/g, " "); };
-  for(const n of datos.nodos){ if(n.tipo === "contexto") continue; const enT = coincide(n.titulo), tx = textoDeNodo(n); if(enT || coincide(tx) || coincide(n.hecho_cuando||"") || conEtq(n)){ const e = espacioDe(n.id); out.push({ k: n.tipo === "objetivo" ? "espacio" : n.tipo, t:n.titulo, s: enT ? [e && e.nombre, ...ruta(n.padre)].filter(Boolean).join(" › ") + (archivadoEf(n) ? " · archivado" : "") : trozo(tx), c: colorEsp(e && e.id), abre: () => abrirClave(n.id), peso: enT ? 0 : 2 }); } }
+  for(const n of datos.nodos){ if(n.tipo === "contexto") continue; const enT = coincide(n.titulo), tx = textoDeNodo(n); if(enT || coincide(tx) || coincide(n.hecho_cuando||"") || conEtq(n)){ const e = espacioDe(n.id); out.push({ k: n.tipo === "objetivo" ? "espacio" : n.tipo, t:n.titulo, s: enT ? [e && e.nombre, ...ruta(n.padre)].filter(Boolean).join(" › ") + (archivadoEf(n) ? " · archivado" : "") : trozo(tx), c: colorNodo(n.id), abre: () => abrirClave(n.id), peso: enT ? 0 : 2 }); } }
   for(const p of (datos.paginas||[])){ const enT = coincide(p.titulo); if(enT || coincide(p.texto) || conEtq(p)) out.push({ k:"nota", t:p.titulo, s: (enT || !coincide(p.texto) ? "nota" : trozo(p.texto)) + etqTxt(p), c:"var(--grisBloque)", abre: () => abrirNota(p.id), peso: enT ? 0 : 2 }); }
   for(const t of datos.tareas) if(coincide(t.titulo) || conEtq(t)) out.push({ k:"tarea", t:t.titulo, s: (t.hecho ? "hecha" : "tarea suelta") + etqTxt(t), c: colorEsp(t.espacio), abre: () => abrirTarea(t.id), peso:1 });
   for(const b of datos.bandeja) if(coincide(b.texto) || conEtq(b)) out.push({ k:"bandeja", t:b.texto, s: b.estado + etqTxt(b), c:"var(--ocre)", abre: () => abrirBandeja(b.id), peso:1 });
@@ -190,7 +190,7 @@ function renderCrono(el){
   let h = `<div class="crono"><div class="cronoIn" style="width:${W + 240}px"><div class="cFila cCab"><div class="cNom"></div><div class="cPista" style="width:${W}px">${cab}</div></div>`;
   for(const g of filas){
     h += `<div class="cFila grupo"><div class="cNom"><b>${esc(g.r.titulo)}</b></div><div class="cPista" style="width:${W}px"><i class="hoyL" style="left:${xHoy}px"></i></div></div>`;
-    for(const x of g.fs){ const c = x.c; const venc = c.estado !== "hecho" && c.plazo && c.plazo < h0; const col = c.estado === "hecho" ? "var(--verde)" : venc ? "var(--rojo)" : ce;
+    for(const x of g.fs){ const c = x.c; const venc = c.estado !== "hecho" && c.plazo && c.plazo < h0; const col = c.estado === "hecho" ? "var(--verde)" : venc ? "var(--rojo)" : colorNodo(c.id);
       const l = diasEntre(min, x.ini) * px, w = Math.max(px, (diasEntre(x.ini, x.fin) + 1) * px);
       h += `<div class="cFila" data-id="${c.id}"><div class="cNom" title="${esc(c.titulo)}">${esc(c.titulo)}</div><div class="cPista" style="width:${W}px"><i class="hoyL" style="left:${xHoy}px"></i><div class="barra ${c.estado} ${x.sinPlazo ? 'sinPlazo' : ''}" style="left:${l}px;width:${w}px;--b:${col}" title="${esc(c.titulo)} · ${fechaCorta(x.ini)} → ${x.sinPlazo ? 'sin plazo' : fechaCorta(x.fin)}"><span>${fechaCorta(x.fin)}</span></div></div></div>`; }
   }
@@ -205,7 +205,7 @@ function renderMapa(el){
   const es = espacios(); es.forEach((e,i) => { const a = 2 * Math.PI * i / Math.max(1, es.length); add({ id:e.id, t:e.nombre, k:"esp", c:e.color, r:15, x: es.length > 1 ? Math.cos(a) * 320 : 0, y: es.length > 1 ? Math.sin(a) * 320 : 0 }); });
   const tipos = mapaPasos ? ["raiz","cuadro","paso"] : ["raiz","cuadro"];
   for(const t of tipos) for(const n of datos.nodos){ if(n.tipo !== t || !vivo(n) || idx[n.padre] == null) continue; const p = N[idx[n.padre]]; const k = N.length; const a = k * 2.399963; const d = t === "raiz" ? 190 : t === "cuadro" ? 105 : 40;
-    add({ id:n.id, t:n.titulo, k:t, c: colorEsp(espacioDe(n.id)?.id), r: t === "raiz" ? 10 : t === "cuadro" ? 6 : 3.5, x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, est:n.estado }); E.push({ a: idx[n.padre], b: k, k:"arbol", L: d }); }
+    add({ id:n.id, t:n.titulo, k:t, c: colorNodo(n.id), r: t === "raiz" ? 10 : t === "cuadro" ? 6 : 3.5, x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, est:n.estado }); E.push({ a: idx[n.padre], b: k, k:"arbol", L: d }); }
   if(mapaNotas) (datos.paginas||[]).forEach((p,i) => { const a = i * 2.399963; add({ id:"nota:" + p.id, t:p.titulo, k:"nota", c:"#8a877f", r:6, x: Math.cos(a) * 420, y: Math.sin(a) * 420 }); });
   let nLinks = 0; for(const o of origenes()){ if(idx[o.clave] == null) continue; for(const t of enlacesDe(o.texto)){ const r = resolverEnlace(t); if(r && idx[r.clave] != null && r.clave !== o.clave){ E.push({ a: idx[o.clave], b: idx[r.clave], k:"link", L:120 }); nLinks++; } } }
   // simulación de fuerzas (determinista, corta)
@@ -290,6 +290,7 @@ Operaciones nuevas:
 - {"op":"repetir","titulo":"...","frecuencia":"diaria|laborables|semanal|mensual","dias":[1-7 con 1=lunes, solo semanal],"dia_mes":1-31,"franja":"manana|tarde|sinhora","espacio":"<id>"}
 - {"op":"paralelo","id":"<id de raíz o cuadro>","valor":true}  (los nodos con "paralelo":true no bloquean a sus hijos: varios cuadros o pasos pueden estar activos a la vez. Úsalo en raíces que son proyectos que avanzan por varios frentes; deja en cadena lo que tiene orden, como un curso.)
 - {"op":"etiquetar","ref":"<id de nodo | tarea:<id> | band:<id> | nota:<id>>","etiquetas":["facturas","urgente"]}  (añade etiquetas; cualquier elemento puede llevar "etq": [...]. En "capturar" y "tarea" puedes escribir #etiqueta dentro del texto y se convierte sola.)
+- Cada raíz puede tener "color" propio (#rrggbb) con {"op":"editar","id":"<raíz>","campos":{"color":"#5b80d0"}}; sin color hereda el del espacio.
 Cuando Pablo te pase apuntes, un temario o un acta, guarda el contenido como nota o como página del cuadro correspondiente, bien estructurado y enlazado, además de crear los cuadros y pasos que toquen.`;
 
 /* ============================================================

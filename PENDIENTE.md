@@ -19,6 +19,9 @@
 ## 3.1 · publicada 2026-12-01
 - Etiquetas en bandeja, notas, tareas y cuadros (#etiqueta al capturar, menú, filtro, buscador, Ajustes) · subpasos dentro de la tarjeta planificada · renombrar espacio con doble clic en la pastilla.
 
+## 3.1.1 · publicada 2026-12-01
+- Color por raíz desde su menú ···.
+
 ## 3.2 (en recogida)
 - (vacío)
 
